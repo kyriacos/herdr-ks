@@ -222,7 +222,7 @@ window of its own; drag its corners to resize it (or use the key modes' resize k
   (or `t`) moves it between the two; dragging works here too. The board's last column counts as done: its tasks
   leave both lists, lose their ☀ Today, and can't be put back on Today (moving one out of Done is a column move).
 - **A task** (click it, or Enter) opens in a window you can move and resize by its corners; every task opens in
-  the middle at the last size. It has its title, description, column, Today, attachments, and its **Activity**: the
+  the middle at the last size, never smaller than 820 × 760 so the fields have room. It has its title, description, column, Today, attachments, and its **Activity**: the
   comments and everything that happened to it (created, moved, renamed, added to today, attached, started, done),
   with who did it, oldest first. `ks-task show ID` prints the same. Drop files onto
   it, or **Add files…** / **Paste image**; write a comment and **Comment** (or `cmd-enter`). Esc closes it.
@@ -260,6 +260,9 @@ window of its own; drag its corners to resize it (or use the key modes' resize k
 - **Fit** (the board's **⇔** button, or `f`): the columns share the panel's or window's width instead of scrolling
   sideways; click again for fixed widths. Each of the panel and the board window remembers its own. Long chips on a
   card (a Linear title, a subagent) are cut to the card's width, and the chips wrap onto more lines.
+- **Column widths:** drag the strip to the right of a column to make it wider or narrower (150 to 1.200 px);
+  double-click the strip for the default width. A column you sized keeps its width, in Fit too, and the others share
+  what is left. The panel and the board window keep their own widths.
 - **Dragging a card:** **Esc**, or taking it out of the panel, puts it back where it was; it only moves when you let
   go over a list or column.
 - Drop files onto a card to attach them to that task, or onto a column or list for a new task carrying them.

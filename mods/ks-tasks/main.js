@@ -45,11 +45,14 @@ const REV = "ks-tasks.rev";
 const BOARD = "ks-tasks-board"; // the board window's overlay key
 const SIZE = "ks-tasks.boardSize"; // its last size (px), shared so the sidebar's Tasks opens it the same
 const TASK_SIZE = "ks-tasks.taskSize"; // a task window's last size (px): every task opens at it
+// A task window is never smaller than this (px), so the fields aren't crammed.
+export const TASK_MIN = { width: 820, height: 760 };
+export const taskSize = (s) => ({ width: Math.max(TASK_MIN.width, s?.width ?? 880), height: Math.max(TASK_MIN.height, s?.height ?? 820) });
 // A task's window: resizable by its corners (ks-resize reopens it under the same key), at the last size used.
 // Centred every time: Herdr would put it back where it was last, and a window in a corner can't be made bigger
 // (a corner drag follows the pointer only inside the app).
 export function openTaskWindow(id) {
-  const size = shared(TASK_SIZE), width = size?.width ?? 680, height = size?.height ?? 720;
+  const { width, height } = taskSize(shared(TASK_SIZE));
   let at;
   try { const v = window.viewport_size(), z = settings().zoom || 1; at = { x: Math.max(0, Math.round((v.width - width * z) / 2)), y: Math.max(0, Math.round((v.height - height * z) / 2)) }; } catch {}
   openOverlay({ mod: "ks-tasks", kind: "window", key: `ks-task-${id}`, width, height, ...(at ? { at } : {}), props: { task: id, opened: Date.now() } });
@@ -313,6 +316,8 @@ export default class Tasks extends View {
   initList(cx) {
     // "today" | "board"; the window remembers its own (it opens on the board).
     this.fitKey = this.board ? "boardFit" : "panelFit";
+    // Column widths you dragged (px, by column id), the board window's and the panel's apart.
+    this.colWKey = this.board ? "boardColWidths" : "panelColWidths"; this.colW = load(this.colWKey, {}); this.colSizes = {};
     this.viewKey = this.board ? "boardView" : "view"; this.view = load(this.viewKey, this.board ? "board" : "today");
     // This space's tasks, or all: the panel starts on this space, the window on all (each remembers its own).
     this.scopeKey = this.board ? "boardScope" : "scope"; this.all = load(this.scopeKey, this.board || Boolean(pref("tasksAll")));
@@ -695,7 +700,8 @@ export default class Tasks extends View {
     // The column a dragged card would land in lights up.
     const target = this.drag?.moved && this.over?.where === c.id;
     // The whole column takes a dragged card (an empty one has no cards to point at), at its end unless over a card.
-    return v_flex().id(`col-${c.id}`).when(W != null, (e) => e.flex_none().w(W)).when(W == null, (e) => e.flex_1().min_w(150)).h_full().min_h(0).rounded(9).bg(target ? alpha(t.accent, "12") : t.chrome).border_1().border_color(target ? t.accent : on ? alpha(t.accent, "88") : t.border)
+    return v_flex().id(`col-${c.id}`).on_size_change((s) => { if (s?.width) this.colSizes[c.id] = s.width; })
+      .when(W != null, (e) => e.flex_none().w(W)).when(W == null, (e) => e.flex_1().min_w(150)).h_full().min_h(0).rounded(9).bg(target ? alpha(t.accent, "12") : t.chrome).border_1().border_color(target ? t.accent : on ? alpha(t.accent, "88") : t.border)
       .on_mouse_move((e, cx) => this.overList(c.id, e, cx))
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .on_drop((e, cx) => { cx.stop_propagation(); if (!this.droppedOn) this.dropNew(c.id, e.paths, cx); })
@@ -718,11 +724,39 @@ export default class Tasks extends View {
           .child(this.dropList(c.id, list, t, on ? this.cur.row : -1))));
   }
 
+  // Column widths: drag the strip between two columns (double-click it for the default width). A dragged column
+  // keeps its width, in Fit too (the others share what is left).
+  // Pointer positions are window points and widths are px: `scale` (the board's px over its window points) converts.
+  colGrip(c, t, gap) {
+    const on = this.colDrag?.id === c.id;
+    return div().id(`colgrip-${c.id}`).flex_none().w(gap).h_full().flex().justify_center().cursor_ew_resize()
+      .tooltip("Drag to resize the column; double-click for the default width")
+      .child(div().w(2).h_full().rounded(1).when(on, (e) => e.bg(t.accent)).when(!on, (e) => e.hover((s) => s.bg(alpha(t.accent, "66")))))
+      .on_mouse_down("left", (e, cx) => {
+        cx.stop_propagation();
+        if (e.click_count === 2) { this.colDrag = null; delete this.colW[c.id]; save(this.colWKey, this.colW); cx.notify(); return; }
+        this.colDrag = { id: c.id, x: e.position.x, w: this.colW[c.id] ?? this.colSizes[c.id] ?? 236 }; cx.notify();
+      });
+  }
+  moveColDrag(e, cx) {
+    const g = this.colDrag;
+    if (!g) return;
+    if (e.pressed_button && e.pressed_button !== "left") return;
+    if (!e.pressed_button) { this.endColDrag(); cx.notify(); return; } // released outside the panel
+    const scale = this.boardW && e.bounds?.width ? this.boardW / e.bounds.width : 1;
+    const w = Math.round(Math.min(1200, Math.max(150, g.w + (e.position.x - g.x) * scale)));
+    if (w !== this.colW[g.id]) { this.colW[g.id] = w; cx.notify(); }
+  }
+  endColDrag() { if (!this.colDrag) return; this.colDrag = null; save(this.colWKey, this.colW); }
+
   // Fit (the ⇔ button, f): the columns share the width, no sideways scrolling; else each has its own width.
   renderBoard(t, focused) {
-    const W = this.board ? 290 : 236, fit = this.fitKey && load(this.fitKey, false);
-    return h_flex().id("tasks-board").absolute().inset_0().when(!fit, (e) => e.overflow_x_scroll()).track_scroll(this.boardScroll).p(10).gap(fit ? 8 : 10).items_start()
-      .children(this.data.columns.map((c, i) => this.column(c, i, t, focused, fit ? null : W)))
+    const W = this.board ? 290 : 236, fit = this.fitKey && load(this.fitKey, false), gap = fit ? 8 : 10;
+    return h_flex().id("tasks-board").absolute().inset_0().when(!fit, (e) => e.overflow_x_scroll()).track_scroll(this.boardScroll).p(10).items_start()
+      .on_size_change((s) => { if (s?.width) this.boardW = s.width; })
+      .on_window_mouse_move((e, cx) => this.moveColDrag(e, cx))
+      .when(Boolean(this.colDrag), (e) => e.cursor_ew_resize())
+      .children(this.data.columns.flatMap((c, i) => [this.column(c, i, t, focused, this.colW[c.id] ?? (fit ? null : W)), this.colGrip(c, t, gap)]))
       .child(div().id("col-add").flex_none().when(fit, (e) => e.w(34)).when(!fit, (e) => e.w(W * 0.6)).h(36).flex().items_center().justify_center().rounded(9).border_1().border_color(t.border)
         .text_size(12).text_color(t.dim).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground))
         .on_click((_e, cx) => this.addColumn(cx)).child(fit ? "+" : "+ Column"));
@@ -759,7 +793,7 @@ export default class Tasks extends View {
       .track_focus(this.handle)
       .on_key_down((e, cx) => this.key(e, cx))
       .on_mouse_move((e, cx) => { if (this.board && e.bounds) this.winRect = e.bounds; this.moveRoot(e, cx); })
-      .on_mouse_up("left", (_e, cx) => this.release(cx))
+      .on_mouse_up("left", (_e, cx) => { this.endColDrag(); this.release(cx); })
       // Out of the panel mid-drag: the card goes back where it was (a release out there isn't seen here).
       .on_hover((on, cx) => { if (!on && this.drag) this.cancelDrag(cx); })
       .relative().when(Boolean(this.drag?.moved), (e) => e.cursor_grabbing())
@@ -1036,7 +1070,7 @@ export default class Tasks extends View {
           this.closeTask(cx); askAgent(x, a, cx);
         }, t.muted, "ask"))
         .child(btn("task-del", this.confirmDel ? (this.stop === "delete" ? "Press again to delete" : "Click again to delete") : "Delete task", (cx) => this.deleteTask(x, cx), t.ansi1, "delete"))),
-    t, TASK_SIZE, { mod: "ks-tasks", key: `ks-task-${x.id}`, props: { task: x.id } });
+    t, TASK_SIZE, { mod: "ks-tasks", key: `ks-task-${x.id}`, props: { task: x.id }, min: TASK_MIN });
   }
 
   // Subtasks: each a task of its own (its own agent, PR, worktree), ticked done here or opened in its window.

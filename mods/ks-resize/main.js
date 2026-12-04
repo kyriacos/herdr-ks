@@ -5,7 +5,8 @@
 // then closes itself. The opposite corner stays put.
 //
 // props: { rect: { x, y, width, height } (the window now, window points), corner: "tl" | "tr" | "bl" | "br",
-//          zoom (Herdr's), reopen: an openOverlay spec for the review window (its key, mod, props) }
+//          zoom (Herdr's), reopen: an openOverlay spec for the review window (its key, mod, props; `min`:
+//          { width, height } in mod pixels, the smallest it may get) }
 // Window points: what events report and what `at` takes. openOverlay's width/height are mod pixels (× zoom).
 import { View, div } from "gpui-kit";
 import { props, openOverlay, closeOverlay, theme } from "herdr";
@@ -27,7 +28,8 @@ export default class Resize extends View {
 
   box() {
     const a = this.anchor, p = this.pt;
-    let w = Math.max(MIN_W, Math.abs(p.x - a.x)), h = Math.max(MIN_H, Math.abs(p.y - a.y));
+    const min = this.reopen?.min ?? {}, mw = Math.max(MIN_W, (min.width ?? 0) * this.zoom), mh = Math.max(MIN_H, (min.height ?? 0) * this.zoom);
+    let w = Math.max(mw, Math.abs(p.x - a.x)), h = Math.max(mh, Math.abs(p.y - a.y));
     const x = this.corner.includes("l") ? a.x - w : a.x, y = this.corner.includes("t") ? a.y - h : a.y;
     return { x: Math.max(0, x), y: Math.max(0, y), w, h };
   }
@@ -42,7 +44,8 @@ export default class Resize extends View {
       const rect = { x: Math.round(b.x), y: Math.round(b.y), width: Math.round(b.w), height: Math.round(b.h) };
       const withRect = (n) => n?.content?.mod ? { ...n, content: { ...n.content, props: { ...(n.content.props ?? {}), rect } } }
         : n?.children ? { ...n, children: n.children.map(withRect) } : n;
-      openOverlay({ ...this.reopen, kind: "window", width: Math.round(b.w / this.zoom), height: Math.round(b.h / this.zoom), at: { x: rect.x, y: rect.y },
+      const { min: _min, ...spec } = this.reopen;
+      openOverlay({ ...spec, kind: "window", width: Math.round(b.w / this.zoom), height: Math.round(b.h / this.zoom), at: { x: rect.x, y: rect.y },
         props: { ...(this.reopen.props ?? {}), rect }, ...(this.reopen.layout ? { layout: withRect(this.reopen.layout) } : {}) });
     }
     closeOverlay(props()?.overlay);

@@ -76,7 +76,8 @@ export default class NowTasks extends View {
   }
   // The same as ks-tasks' openTaskWindow: a resizable window at the last size used.
   openTask(id) {
-    const s = shared("ks-tasks.taskSize"), width = s?.width ?? 680, height = s?.height ?? 720;
+    // Never smaller than ks-tasks' TASK_MIN (820 × 760).
+    const s = shared("ks-tasks.taskSize"), width = Math.max(820, s?.width ?? 880), height = Math.max(760, s?.height ?? 820);
     let at;
     try { const v = window.viewport_size(), z = settings().zoom || 1; at = { x: Math.max(0, Math.round((v.width - width * z) / 2)), y: Math.max(0, Math.round((v.height - height * z) / 2)) }; } catch {}
     openOverlay({ mod: "ks-tasks", kind: "window", key: `ks-task-${id}`, width, height, ...(at ? { at } : {}), props: { task: id, opened: Date.now() } });
