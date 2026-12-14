@@ -383,7 +383,8 @@ title) and offers it back. The card is for Claude Code sessions; a Codex session
 - **On the tab**: a **↻ Resume** chip (hover for the session and when it ran).
 - **In the pane header**: **↻ Resume** runs `claude --resume <id>` (`codex resume <id>` for Codex, which has
   no card) in the right folder; the title shows the
-  card again; on hover **Pick…** and **✕** (forget it).
+  card again; on hover **Pick…** and **✕** (forget it). While the card is on screen, the buttons press its keys
+  (Enter, or p for Pick…), since a typed command would only dismiss it.
 
 These also show after you quit Claude yourself; ✕ dismisses. Quitting and reopening only the Herdr app keeps
 agents running, so nothing needs resuming then.

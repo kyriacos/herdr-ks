@@ -32,6 +32,14 @@ const quote = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
 
 // Types the resume command into the terminal's shell. `pick`: the agent's own list of sessions instead.
 export async function resume(address, rec, pick = false) {
+  // The session card (last_session.py) is up: it reads one key, so a typed command would only dismiss it. Press its
+  // own key instead: Enter resumes, p picks.
+  const fg = await hc(["get", address, "--json"]).then((r) => JSON.parse(r.stdout)?.foreground?.argv ?? []).catch(() => []);
+  if (fg.some((a) => String(a).endsWith("last_session.py"))) {
+    const r = await hc(["keys", address, pick ? "p" : "enter"]).catch((e) => ({ code: 1, stderr: String(e), stdout: "" }));
+    if (r.code !== 0) notify({ title: "Couldn't resume the session", body: (r.stderr || r.stdout || "").trim(), level: "error" });
+    return;
+  }
   const run = rec.app === "codex" ? `codex resume${pick ? "" : " " + rec.sessionId}` : `claude --resume${pick ? "" : " " + rec.sessionId}`;
   const cmd = `cd ${quote(rec.cwd)} && ${run}`;
   const r = await hc(["send", address, cmd]).catch((e) => ({ code: 1, stderr: String(e), stdout: "" }));
