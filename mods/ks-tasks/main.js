@@ -365,21 +365,22 @@ export default class Tasks extends View {
     else if (c === "new") { this.setView(this.view, cx); this.startAdd(this.view === "today" ? "@today" : this.data.columns[this.cur.col]?.id, cx); }
   }
   setAll(on, cx) { this.all = on; save(this.scopeKey, on); this.row = 0; this.cur.row = 0; cx.notify(); }
-  // A task is this space's when it was made in it. A task whose space has closed is picked up by the open space
-  // whose folder (or a worktree of it) holds the task's folder most closely: the deepest one, so a space in a parent
-  // folder (~, or a folder of several repos) doesn't take every closed space's tasks. Not your home folder.
-  // A task tied to no space or folder shows everywhere.
+  // Here: the tasks made in this space. A task whose space has closed is picked up by the one open space whose
+  // folder (or a worktree of it) holds the task's folder most closely; when several tie (spaces in the same parent
+  // folder, or ~), none does: it shows under All only. Your home folder never counts. Tasks tied to no space
+  // (Anywhere) show under All, not Here.
   here(task) {
     const all = spaces(), sp = all.find((x) => x.active);
     if (!sp) return true;
-    if (task.space && task.space === sp.id) return true;
-    if (!task.space && !task.folder) return true;
-    if (task.space && all.some((x) => x.id === task.space)) return false; // its space is open: it's that one's
+    if (task.space) {
+      if (task.space === sp.id) return true;
+      if (all.some((x) => x.id === task.space)) return false; // its space is open: it's that one's
+    }
     const f = norm(task.folder);
     if (!f) return false;
     const depth = (x) => Math.max(-1, ...this.rootsOf(x).filter((r) => f === r || f.startsWith(r + "/")).map((r) => r.split("/").length));
     const mine = depth(sp);
-    return mine >= 0 && all.every((x) => depth(x) <= mine);
+    return mine >= 0 && all.every((x) => x.id === sp.id || depth(x) < mine);
   }
   rootsOf(x) {
     const homeDir = norm(home());

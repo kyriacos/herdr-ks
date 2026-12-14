@@ -204,10 +204,10 @@ its own, every note in a grid of equal squares; drag its corners (or use the key
 ## Tasks
 
 A kanban board and a Today list: **Tasks** in the tab bar, or `cmd-shift-k`. **Here / All** (`s`): the panel
-shows this space's tasks, the board window every space's. A task belongs to the space it was made in while that
-space is open. Once that space closes, the open space whose folder (or one of its worktrees) holds the task's folder
-most closely picks it up, so a space in `~` or in a folder of several repos doesn't take every closed space's tasks.
-Tasks tied to no space (Anywhere) show in every space.
+shows this space's tasks, the board window every space's. Here is the tasks made in this space. A task whose space
+has closed goes to the one open space whose folder (or one of its worktrees) holds the task's folder most closely;
+when several tie (spaces in the same parent folder, or `~`), it shows under All only. Tasks tied to no space
+(Anywhere) show under All, not Here.
 
 **In the sidebar**, above My PRs: what's in progress now (the board's Doing column, every space, up to three),
 with how many are planned for today and how many agents proposed. Click a task to open it, the header for the
@@ -273,7 +273,7 @@ window of its own; drag its corners to resize it (or use the key modes' resize k
   **+ Add task** at the end of each list does the same. Type and Enter: the task is saved and selected, so the next
   Enter opens it for details. Esc cancels. Not while you're typing in a box. The chip on the right of the box says
   where it belongs: `◉ <space>` (this space and its folder) or, clicked, `◌ Anywhere`: tied to no space, folder or
-  branch, it shows in every space for whoever picks it up later (`ks-task add "title" --anywhere` from a terminal).
+  branch, it shows under All in every space for whoever picks it up later (`ks-task add "title" --anywhere` from a terminal).
   It belongs to the space it's started in. A task's window has **×** on its space to leave it unattached later.
 - **Undo / redo:** every change on the board or in Today (moves, today on / off, adding, deleting, columns): `u` /
   `U`, `cmd-z` / `cmd-shift-z`, or **↶ ↷** in the header. A card's **×** deletes it, with Undo.
