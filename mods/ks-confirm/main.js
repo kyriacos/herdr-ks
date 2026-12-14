@@ -27,18 +27,25 @@ export default class Confirm extends View {
     if (shared("ks-confirm.open") === this.overlay) setShared("ks-confirm.open", null);
   }
 
-  // The window doesn't move the keyboard between a dialog's tab stops on Tab: the dialog hears the key
-  // and moves it itself. With two buttons, Tab and Shift-Tab both go to the other one.
+  // The button that has the keyboard, else the one chosen last.
+  focused() { return this.yes.is_focused() ? "yes" : this.no.is_focused() ? "no" : this.at; }
+
+  // Tab and Shift-Tab go to the other button. The window may move the keyboard between the tab stops itself on
+  // Tab, or not: so look once the key is done, and move only if it didn't (moving both ways cancelled out).
   move(cx) {
-    this.at = this.at === "no" ? "yes" : "no";
-    this[this.at].focus();
-    cx.notify();
+    const from = this.focused();
+    cx.timer.after(0, (cx) => {
+      const now = this.focused();
+      this.at = now !== from ? now : from === "no" ? "yes" : "no";
+      this[this.at].focus();
+      cx.notify();
+    });
   }
 
-  press() {
+  press(which = this.focused()) {
     const p = props();
     closeOverlay(p.overlay);
-    if (this.at !== "yes") return;
+    if (which !== "yes") return;
     // ks: tabs and spaces close with 30 s to undo (lib/closing.js).
     if (p.soft?.kind === "space") closing.closeSpace(p.soft.id);
     else if (p.soft?.kind === "tab") closing.closeTab(p.soft.id);
@@ -48,10 +55,11 @@ export default class Confirm extends View {
   render(cx) {
     const t = theme();
     const p = props() ?? {};
+    this.at = this.focused(); // the ring is on the button that has the keyboard
     const button = (id, label, bg, fg, border) =>
-      h_flex().id(id).track_focus(this[id]).tab_index(0).h(32).px(14).items_center().rounded(8).border_1().border_color(border).bg(bg).text_color(fg).cursor_pointer()
+      h_flex().id(id).track_focus(this[id]).tab_index(id === "no" ? 1 : 2).h(32).px(14).items_center().rounded(8).border_1().border_color(border).bg(bg).text_color(fg).cursor_pointer()
         .hover((s) => s.opacity(0.88))
-        .on_click(() => { this.at = id; this.press(); })
+        .on_click(() => { this.at = id; this.press(id); })
         .child(label)
         .when(this.at === id, (el) => el.relative().child(div().absolute().inset(-3).rounded(10).border(2).border_color(t.accent)));
     return v_flex()
