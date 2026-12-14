@@ -204,7 +204,10 @@ its own, every note in a grid of equal squares; drag its corners (or use the key
 ## Tasks
 
 A kanban board and a Today list: **Tasks** in the tab bar, or `cmd-shift-k`. **Here / All** (`s`): the panel
-shows this space's tasks (made in it, or in its worktrees), the board window every space's.
+shows this space's tasks, the board window every space's. A task belongs to the space it was made in while that
+space is open. Once that space closes, the open space whose folder (or one of its worktrees) holds the task's folder
+most closely picks it up, so a space in `~` or in a folder of several repos doesn't take every closed space's tasks.
+Tasks tied to no space (Anywhere) show in every space.
 
 **In the sidebar**, above My PRs: what's in progress now (the board's Doing column, every space, up to three),
 with how many are planned for today and how many agents proposed. Click a task to open it, the header for the
