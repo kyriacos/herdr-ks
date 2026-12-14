@@ -663,7 +663,7 @@ export default class Tasks extends View {
       .child(div().flex_1().min_w(0).h_full().child(Input.new(this.add).h_full().text_size(12).text_color(t.foreground)))
       .when(Boolean(sp), (e) => e.child(div().id("add-where").flex_none().max_w(150).truncate().h(20).px(6).flex().items_center().rounded(5)
         .text_size(10.5).text_color(loose ? t.muted : t.accent).bg(loose ? t.hover : alpha(t.accent, "1f")).cursor_pointer()
-        .tooltip(loose ? "Not tied to a space: shows in every space, for anyone to pick up. Click to tie it to this space" : "Tied to this space (and its folder). Click to leave it unattached")
+        .tooltip(loose ? "Not tied to a space: under All in every space, not Here. Click to tie it to this space" : "Tied to this space (and its folder). Click to leave it unattached")
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
         .on_click((_e, cx) => { this.addLoose = !loose; this.add.focus(); cx.notify(); })
         .child(loose ? "◌ Anywhere" : `◉ ${spaceName(sp)}`)));
@@ -1029,11 +1029,11 @@ export default class Tasks extends View {
             .when(Boolean(x.space || x.folder || x.spaceName), (e) => e.child(h_flex().pl(5).pr(2).gap(3).items_center().rounded(5).border_1().border_color(t.border).text_color(t.muted)
               .child(div().max_w(200).truncate().child(x.spaceName || tilde(x.folder) || "a space"))
               .child(div().id("t-detach").px(3).rounded(3).cursor_pointer().text_color(t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground))
-                .tooltip("Leave it unattached: no space, folder or branch, so it shows in every space for anyone to pick up")
+                .tooltip("Leave it unattached: no space, folder or branch, so it shows under All in every space, not Here")
                 .on_click((_e, cx) => this.apply(ops.patch(x.id, { space: null, spaceName: "", folder: null,
                   ...(x.source ? { source: { ...x.source, branch: "" } } : {}), ...(agentOf(x) ? {} : { worker: null }) }), cx)).child("×"))))
             .when(!(x.space || x.folder || x.spaceName), (e) => e.child(div().px(5).rounded(5).bg(t.hover).text_color(t.muted)
-              .tooltip("Not tied to a space: it shows in every space, for anyone to pick up").child("◌ Anywhere")))
+              .tooltip("Not tied to a space: under All in every space, not Here").child("◌ Anywhere")))
             .child(div().child(`${x.by ? `by ${x.by} · ` : ""}created ${ago(x.created)} · updated ${ago(x.updated)}${x.assignee ? ` · @ ${x.assignee}` : ""}${this.dirty ? " · saving…" : ""}`)))
           .when(Boolean(x.proposed), (e) => e.child(h_flex().mt(10).px(10).h(32).gap(8).items_center().rounded(7).bg(alpha(t.accent, "1f")).text_size(11.5).text_color(t.accent)
             .child(div().flex_1().truncate().child("Proposed by an agent: accept it to keep it (an agent may then start on it)"))
