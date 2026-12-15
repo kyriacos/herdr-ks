@@ -323,7 +323,7 @@ export default class Tasks extends View {
     // This space's tasks, or all: the panel starts on this space, the window on all (each remembers its own).
     this.scopeKey = this.board ? "boardScope" : "scope"; this.all = load(this.scopeKey, this.board || Boolean(pref("tasksAll")));
     if ((props() ?? {}).all) this.all = true; // opened from the sidebar's Tasks: every space
-    this.scroll = ScrollHandle.new(); this.boardScroll = ScrollHandle.new();
+    this.scroll = ScrollHandle.new(); this.boardX = 0;
     this.cur = { col: 0, row: 0 }; this.row = 0;
     this.drag = null; this.over = null;
     this.adding = null; this.addAfter = null; // the column (or "@today", "@backlog") whose add box is open, and the task it's under
@@ -736,7 +736,7 @@ export default class Tasks extends View {
 
   // Column widths: drag the strip between two columns (double-click it for the default width). A dragged column
   // keeps its width, in Fit too (the others share what is left).
-  // Pointer positions are window points and widths are px: `scale` (the board's px over its window points) converts.
+  // Pointer positions and on_size_change sizes are window px; widths written with .w() are script px: divide by zoom.
   colGrip(c, t, gap) {
     const on = this.colDrag?.id === c.id;
     return div().id(`colgrip-${c.id}`).flex_none().w(gap).h_full().flex().justify_center().cursor_ew_resize()
@@ -745,7 +745,8 @@ export default class Tasks extends View {
       .on_mouse_down("left", (e, cx) => {
         cx.stop_propagation();
         if (e.click_count === 2) { this.colDrag = null; delete this.colW[c.id]; save(this.colWKey, this.colW); cx.notify(); return; }
-        this.colDrag = { id: c.id, x: e.position.x, w: this.colW[c.id] ?? this.colSizes[c.id] ?? 236 }; cx.notify();
+        const z = settings().zoom || 1;
+        this.colDrag = { id: c.id, x: e.position.x, z, w: this.colW[c.id] ?? (this.colSizes[c.id] ? this.colSizes[c.id] / z : 236) }; cx.notify();
       });
   }
   moveColDrag(e, cx) {
@@ -753,23 +754,46 @@ export default class Tasks extends View {
     if (!g) return;
     if (e.pressed_button && e.pressed_button !== "left") return;
     if (!e.pressed_button) { this.endColDrag(); cx.notify(); return; } // released outside the panel
-    const scale = this.boardW && e.bounds?.width ? this.boardW / e.bounds.width : 1;
-    const w = Math.round(Math.min(1200, Math.max(150, g.w + (e.position.x - g.x) * scale)));
+    const w = Math.round(Math.min(1200, Math.max(150, g.w + (e.position.x - g.x) / g.z)));
     if (w !== this.colW[g.id]) { this.colW[g.id] = w; cx.notify(); }
   }
   endColDrag() { if (!this.colDrag) return; this.colDrag = null; save(this.colWKey, this.colW); }
 
   // Fit (the ⇔ button, f): the columns share the width, no sideways scrolling; else each has its own width.
+  // Sideways scrolling is the board's own (boardX, script px): a native sideways-only scroll area turns a vertical
+  // wheel into a sideways one, so scrolling a column's cards moved the board instead. Here only a sideways swipe
+  // (or shift + wheel) moves the board; an up/down wheel is left to the column under the pointer.
   renderBoard(t, focused) {
     const W = this.board ? 290 : 236, fit = this.fitKey && load(this.fitKey, false), gap = fit ? 8 : 10;
-    return h_flex().id("tasks-board").absolute().inset_0().when(!fit, (e) => e.overflow_x_scroll()).track_scroll(this.boardScroll).p(10).items_start()
-      .on_size_change((s) => { if (s?.width) this.boardW = s.width; })
-      .on_window_mouse_move((e, cx) => this.moveColDrag(e, cx))
-      .when(Boolean(this.colDrag), (e) => e.cursor_ew_resize())
+    const z = settings().zoom || 1, room = Math.max(0, (this.boardContentW ?? 0) - (this.boardViewW ?? 0));
+    let x = fit ? 0 : Math.min(this.boardX ?? 0, room);
+    // Moving to another column with the keys (h/l) brings it into view.
+    if (!fit && this.cur.col !== this.shownCol && this.boardViewW) {
+      this.shownCol = this.cur.col;
+      const width = (c) => this.colW[c.id] ?? (this.colSizes[c.id] ? this.colSizes[c.id] / z : W);
+      const cols = this.data.columns, left = 10 + cols.slice(0, this.cur.col).reduce((n, c) => n + width(c) + gap, 0), cw = cols[this.cur.col] ? width(cols[this.cur.col]) : 0;
+      if (left - 10 < x) x = Math.max(0, left - 10);
+      else if (left + cw + 10 > x + this.boardViewW) x = Math.min(room, left + cw + 10 - this.boardViewW);
+      this.boardX = x;
+    }
+    const row = h_flex().id("tasks-board-row").p(10).items_start()
+      .when(fit, (e) => e.size_full())
+      .when(!fit, (e) => e.absolute().top(0).bottom(0).left(-x).on_size_change((s) => { if (s?.width) this.boardContentW = s.width / z; }))
       .children(this.data.columns.flatMap((c, i) => [this.column(c, i, t, focused, this.colW[c.id] ?? (fit ? null : W)), this.colGrip(c, t, gap)]))
       .child(div().id("col-add").flex_none().when(fit, (e) => e.w(34)).when(!fit, (e) => e.w(W * 0.6)).h(36).flex().items_center().justify_center().rounded(9).border_1().border_color(t.border)
         .text_size(12).text_color(t.dim).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground))
         .on_click((_e, cx) => this.addColumn(cx)).child(fit ? "+" : "+ Column"));
+    return div().id("tasks-board").absolute().inset_0().overflow_hidden()
+      .on_size_change((s) => { if (s?.width) this.boardViewW = s.width / z; })
+      .on_window_mouse_move((e, cx) => this.moveColDrag(e, cx))
+      .when(!fit, (e) => e.on_scroll_wheel((e, cx) => {
+        const dx = e.delta.x || (e.modifiers?.shift ? e.delta.y : 0);
+        if (!dx || Math.abs(e.delta.y) > Math.abs(e.delta.x) * 1.5 && !e.modifiers?.shift) return;
+        const next = Math.max(0, Math.min(room, x - dx / z));
+        if (next !== this.boardX) { this.boardX = next; cx.notify(); }
+      }))
+      .when(Boolean(this.colDrag), (e) => e.cursor_ew_resize())
+      .child(row);
   }
 
   // Corner grips (the board window): ks-resize draws the outline while you drag and reopens the window at that size.

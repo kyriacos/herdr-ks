@@ -260,6 +260,8 @@ window of its own; drag its corners to resize it (or use the key modes' resize k
   <id> for the details)`, and the agent reads the rest with `ks-task`. **Copy reference** puts it on the
   clipboard instead; **Open** opens the task. A task's window has **Ask agent** too. While you point at an Ask row
   (or move to it with the arrow keys), the sidebar rings that agent and its space, so you see where it lands.
+- **Scrolling the board:** the wheel scrolls the column under the pointer; a sideways swipe or shift + wheel moves
+  the board sideways, and `h`/`l` bring the column you move to into view.
 - **Fit** (the board's **⇔** button, or `f`): the columns share the panel's or window's width instead of scrolling
   sideways; click again for fixed widths. Each of the panel and the board window remembers its own. Long chips on a
   card (a Linear title, a subagent) are cut to the card's width, and the chips wrap onto more lines.
