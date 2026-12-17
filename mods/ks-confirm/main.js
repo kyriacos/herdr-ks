@@ -1,5 +1,5 @@
-// Asks before something destructive, e.g. "Close tab?". Opened as a
-// dialog with props { title, detail, command: { name, args } }.
+// Asks before something destructive, e.g. "Close tab?". Opened as a window (kind "window", key "ks-confirm") with
+// props { title, detail, command: { name, args } }: a mod opened as a dialog didn't get the keyboard.
 // Cloned from Herdr's `confirm`: Cancel is chosen when it opens, so Enter
 // cancels; Tab and Shift-Tab (or ←/→, h/l) move between Cancel and Confirm, Enter or Space
 // presses the chosen one, Esc cancels.
@@ -11,14 +11,20 @@ import * as closing from "./lib/closing.js";
 
 export default class Confirm extends View {
   init(_props, cx) {
-    this.no = cx.focus_handle();
-    this.yes = cx.focus_handle();
+    // The dialog holds the keyboard itself (the element with on_key_down tracks this handle): keys only reach the
+    // element that has the keyboard, and the buttons aren't focusable; `at` is the chosen one, drawn with a ring.
+    this.handle = cx.focus_handle();
     this.at = "no";
     this.overlay = props()?.overlay;
-    this.no.focus();
-    // Opened from a key strip (ctrl-w c, service c), the strip hands the keyboard back to the pane as it closes,
-    // after this dialog took it: take it again a few times while it settles (Tab, Enter and Esc need it here).
-    for (const ms of [0, 120, 300, 600, 1000]) cx.timer.after(ms, () => { if (!this.no.is_focused() && !this.yes.is_focused()) this[this.at].focus(); });
+    this.handle.focus();
+    // Tab never reaches on_key_down: the window takes it to move the keyboard to its next tab stop, out of the
+    // dialog. Bound in the dialog's own key context, Tab and Shift-Tab dispatch this dialog's action instead.
+    try { cx.bind_keys([{ keystroke: "tab", action: "ks-confirm-other", context: "KsConfirm" }, { keystroke: "shift-tab", action: "ks-confirm-other", context: "KsConfirm" }]); } catch {}
+    // Something (the pane the click came from, a key strip closing) takes the keyboard back after this opens, at
+    // varying times: while the confirmation is up, it takes it back whenever it lost it.
+    cx.timer.every(80, () => {
+      if (!this.handle.is_focused()) this.handle.focus();
+    });
   }
 
   // ks-tabs and ks-pane keep the open dialog under this key, so only one is up at a time.
@@ -27,14 +33,9 @@ export default class Confirm extends View {
     if (shared("ks-confirm.open") === this.overlay) setShared("ks-confirm.open", null);
   }
 
-  // `at`, the chosen button, decides what Enter presses and where the ring is: read from the focus, it could be a
-  // frame behind and snap back to Cancel.
-
-  // Tab and Shift-Tab go to the other button. The dialog alone moves the keyboard: its buttons aren't the window's
-  // tab stops (when they were, the window moved on Tab too, or not, depending on the release, and the two cancelled).
+  // Tab and Shift-Tab go to the other button.
   move(cx) {
     this.at = this.at === "no" ? "yes" : "no";
-    this[this.at].focus();
     cx.notify();
   }
 
@@ -52,17 +53,20 @@ export default class Confirm extends View {
     const t = theme();
     const p = props() ?? {};
     const button = (id, label, bg, fg, border) =>
-      h_flex().id(id).track_focus(this[id]).tab_stop(false).h(32).px(14).items_center().rounded(8).border_1().border_color(border).bg(bg).text_color(fg).cursor_pointer()
+      h_flex().id(id).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).h(32).px(14).items_center().rounded(8).border_1().border_color(border).bg(bg).text_color(fg).cursor_pointer()
         .hover((s) => s.opacity(0.88))
         .on_click(() => { this.at = id; this.press(id); })
         .child(label)
         .when(this.at === id, (el) => el.relative().child(div().absolute().inset(-3).rounded(10).border(2).border_color(t.accent)));
     return v_flex()
       .id("confirm")
+      .track_focus(this.handle)
+      .key_context("KsConfirm")
+      .on_action("ks-confirm-other", (_e, cx) => this.move(cx))
       .on_key_down((e, cx) => {
         if (e.key === "tab") this.move(cx);
         else if (e.key === "enter" || e.key === "space") this.press();
-        else if (e.key === "left" || e.key === "right" || e.key === "h" || e.key === "l") { this.at = e.key === "left" || e.key === "h" ? "no" : "yes"; this[this.at].focus(); cx.notify(); }
+        else if (e.key === "left" || e.key === "right" || e.key === "h" || e.key === "l") { this.at = e.key === "left" || e.key === "h" ? "no" : "yes"; cx.notify(); }
         else if (e.key === "escape") closeOverlay(props().overlay);
         else return;
         cx.stop_propagation();

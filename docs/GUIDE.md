@@ -397,8 +397,9 @@ agents running, so nothing needs resuming then.
 ## Closing with undo
 
 Closing a tab or a space asks first, then doesn't really close it for **30 seconds**: its tabs keep running,
-put away, and it disappears from the tab bar and sidebar. In the dialog, Cancel is chosen first; Tab or Shift-Tab
-(or ←/→, h/l) moves to the other button and Enter or Space presses the ringed one.
+put away, and it disappears from the tab bar and sidebar. In the confirmation (a small window in the middle, which
+keeps the keyboard until you answer), Cancel is chosen first; Tab or Shift-Tab (or ←/→, h/l) moves to the other
+button, Enter or Space presses the ringed one, Esc cancels.
 
 - Undo from the toast, the **↶ Undo** chip in the tab bar (with a countdown), or **⌘⇧T** (latest close).
 - Closing a space's last tab closes the space the same way.

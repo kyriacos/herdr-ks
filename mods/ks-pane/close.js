@@ -97,7 +97,7 @@ async function closeAsking({ kind, agents, terms = [], title, ends, more, comman
     procs.length ? `Still running: ${list}.` : "", agents.length || procs.length ? "Closing ends them." : ends].filter(Boolean).join(" ");
   if (shared(OPEN)) closeOverlay(shared(OPEN));
   const detail = [why, more, soft ? `You can undo for ${Math.round(closing.grace() / 1000)} s.` : ""].filter(Boolean).join(" ") || "Nothing runs in it.";
-  setShared(OPEN, openOverlay({ mod: "ks-confirm", kind: "dialog", width: 420, height: procs.length && agents.length ? 200 : 170,
+  setShared(OPEN, openOverlay({ mod: "ks-confirm", kind: "window", key: "ks-confirm", width: 420, height: procs.length && agents.length ? 200 : 170,
     props: { title, detail, command, soft } }));
 }
 

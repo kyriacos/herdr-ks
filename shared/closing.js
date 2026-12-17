@@ -93,7 +93,7 @@ export function finish(now = Date.now()) {
 // One dialog at a time (the key ks-confirm clears); `soft` tells ks-confirm what to close on Confirm.
 export function ask({ kind, id, title, detail, wait = grace(), height = 170 }) {
   if (shared("ks-confirm.open")) closeOverlay(shared("ks-confirm.open"));
-  setShared("ks-confirm.open", openOverlay({ mod: "ks-confirm", kind: "dialog", width: 420, height,
+  setShared("ks-confirm.open", openOverlay({ mod: "ks-confirm", kind: "window", key: "ks-confirm", width: 420, height,
     props: { title, detail: `${detail ? detail + " " : ""}You can undo for ${human(wait)} (⌘⇧T).`, soft: { kind, id } } }));
 }
 
