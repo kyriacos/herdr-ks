@@ -27,22 +27,18 @@ export default class Confirm extends View {
     if (shared("ks-confirm.open") === this.overlay) setShared("ks-confirm.open", null);
   }
 
-  // The button that has the keyboard, else the one chosen last.
-  focused() { return this.yes.is_focused() ? "yes" : this.no.is_focused() ? "no" : this.at; }
+  // `at`, the chosen button, decides what Enter presses and where the ring is: read from the focus, it could be a
+  // frame behind and snap back to Cancel.
 
-  // Tab and Shift-Tab go to the other button. The window may move the keyboard between the tab stops itself on
-  // Tab, or not: so look once the key is done, and move only if it didn't (moving both ways cancelled out).
+  // Tab and Shift-Tab go to the other button. The dialog alone moves the keyboard: its buttons aren't the window's
+  // tab stops (when they were, the window moved on Tab too, or not, depending on the release, and the two cancelled).
   move(cx) {
-    const from = this.focused();
-    cx.timer.after(0, (cx) => {
-      const now = this.focused();
-      this.at = now !== from ? now : from === "no" ? "yes" : "no";
-      this[this.at].focus();
-      cx.notify();
-    });
+    this.at = this.at === "no" ? "yes" : "no";
+    this[this.at].focus();
+    cx.notify();
   }
 
-  press(which = this.focused()) {
+  press(which = this.at) {
     const p = props();
     closeOverlay(p.overlay);
     if (which !== "yes") return;
@@ -55,9 +51,8 @@ export default class Confirm extends View {
   render(cx) {
     const t = theme();
     const p = props() ?? {};
-    this.at = this.focused(); // the ring is on the button that has the keyboard
     const button = (id, label, bg, fg, border) =>
-      h_flex().id(id).track_focus(this[id]).tab_index(id === "no" ? 1 : 2).h(32).px(14).items_center().rounded(8).border_1().border_color(border).bg(bg).text_color(fg).cursor_pointer()
+      h_flex().id(id).track_focus(this[id]).tab_stop(false).h(32).px(14).items_center().rounded(8).border_1().border_color(border).bg(bg).text_color(fg).cursor_pointer()
         .hover((s) => s.opacity(0.88))
         .on_click(() => { this.at = id; this.press(id); })
         .child(label)
