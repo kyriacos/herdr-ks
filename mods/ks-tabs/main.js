@@ -30,7 +30,7 @@ async function cli(name, args = {}) {
 }
 // The tabs a tab can move to: every other space, by name.
 const moveTargets = (space) => spaces().filter((s) => s.id !== space);
-export async function moveTab(id, target) {
+async function moveTab(id, target) {
   const from = spaces().find((s) => s.tabs.some((c) => c.id === id)), tab = from?.tabs.find((c) => c.id === id);
   if (!tab) return;
   // Only running terminals move: a pane whose program has ended can't be parked (and parking failing halfway once
@@ -220,8 +220,10 @@ export default class Tabs extends View {
       { label: "Rename", icon: "square-pen", act: () => renameWith("tab.rename", { id }), keys: shortcut(["tab.rename"]) },
       ...(givenTab(id) ? [{ label: "Reset name to automatic", icon: "square-pen", act: () => resetName("tab", id) }] : []),
       { label: "New tab", icon: "plus", act: () => run("tab.new", { space }), keys: shortcut(["tab.new"]) },
-      { label: "Move to a new space", icon: "folder-plus", sep: true, act: () => moveTab(id, null) },
-      ...moveTargets(space).map((s) => ({ label: `Move to ${spaceName(s)}`, icon: "layers", act: () => moveTab(id, s.id) })),
+      // The move goes to the tab bar's copy (its `move:` command): this popup copy closes as a row is chosen, and
+      // its unfinished work is cancelled with it, so a move run here stopped after its first step.
+      { label: "Move to a new space", icon: "folder-plus", sep: true, act: () => run(`ks-tabs.move:${id}`) },
+      ...moveTargets(space).map((s) => ({ label: `Move to ${spaceName(s)}`, icon: "layers", act: () => run(`ks-tabs.move:${id}:${s.id}`) })),
       { label: "Close", icon: "x", sep: true, act: () => closeTab(id), keys: shortcut(["ks-tabs.close", "tab.close"]) },
     ], "tab");
   }
