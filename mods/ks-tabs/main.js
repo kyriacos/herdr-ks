@@ -1,16 +1,60 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { spaces, run, openOverlay, theme, window, shared, setShared, layout, settings, focused, props, nextCommand, agents, panes, terminals, hc, exec, appHome, notify } from "herdr";
-import { renameWith, givenTab, resetName } from "./lib/spacenames.js";
+import { renameWith, givenTab, resetName, spaceName } from "./lib/spacenames.js";
 import { closeTab, closePane, tabName, tabProgram } from "./close.js";
 import * as sessions from "./lib/sessions.js";
 import * as closing from "./lib/closing.js";
 import { pref } from "./lib/prefs.js";
 import { arrange } from "./lib/arrange.js";
 import { prune } from "./lib/cache.js";
-import { menuView, shortcut } from "./menu.js";
+import { menuView, shortcut, PAD, ROW, LINE, HEAD } from "./menu.js";
 import { dimmed } from "./lib/focus.js";
 import { alpha } from "./lib/color.js";
+
+// The tab menu's height: its rows (Rename, maybe Reset, New tab, Move to a new space, one per other space, Close),
+// two separators, and the three "Ask before closing" choices under their heading.
+const tabMenuHeight = (id, space) => 2 * PAD + (4 + (givenTab(id) ? 1 : 0) + moveTargets(space).length + 3) * ROW + 2 * LINE + HEAD;
+
+// Moving a tab to another space. Herdr has no such command, but a terminal can leave its pane and keep running
+// (terminal.park) and get a pane again as a new tab of the shown space (terminal.keep): so the tab's terminals are
+// parked, the target space shown, and they come back there (the first as the tab, the others split beside it), with
+// the tab's name. Agents, scrollback and keep carry over. The view follows the tab. Each step is awaited through the
+// CLI (`herdr-app do`, which answers with the new ids); run() returns nothing.
+const CLI = 'for b in herdr-app "$HOME/.local/bin/herdr-app" /Applications/Herdr.app/Contents/MacOS/Herdr; do command -v "$b" >/dev/null 2>&1 && exec "$b" do "$@"; done; exit 127';
+async function cli(name, args = {}) {
+  const r = await exec("sh", ["-c", CLI, "sh", name, JSON.stringify(args)], { timeout: 15000 });
+  let out = null; try { out = JSON.parse(r.stdout); } catch {}
+  if (r.code !== 0 || out?.error) throw new Error(out?.error || r.stderr || `${name} failed`);
+  return out ?? {};
+}
+// The tabs a tab can move to: every other space, by name.
+const moveTargets = (space) => spaces().filter((s) => s.id !== space);
+export async function moveTab(id, target) {
+  const from = spaces().find((s) => s.tabs.some((c) => c.id === id)), tab = from?.tabs.find((c) => c.id === id);
+  if (!tab) return;
+  const mine = panes().filter((p) => p.tab === id && p.terminal), terms = mine.map((p) => p.terminal);
+  if (!terms.length) { notify({ title: "Can't move this tab", body: "It has no terminal to move", level: "warning", timeout: 3000 }); return; }
+  const name = tab.named ? tab.name : null;
+  try {
+    let placeholder = null;
+    if (!target) {
+      // A new space in the tab's folder; its own first tab goes once the moved one is in.
+      const cwd = terminals().find((t) => t.address === terms[0])?.cwd;
+      const r = await cli("space.new", { ...(cwd ? { folder: cwd } : {}), focus: false });
+      target = r.space; placeholder = r.tab;
+    }
+    for (const t of terms) await cli("terminal.park", { terminal: t });
+    await cli("space.select", { id: target });
+    const first = await cli("terminal.keep", { terminal: terms[0], place: "tab" });
+    for (const t of terms.slice(1)) { await cli("pane.focus", { terminal: terms[0] }); await cli("terminal.keep", { terminal: t, place: "right" }); }
+    if (name) await cli("tab.rename", { id: first.tab, name });
+    if (placeholder) await cli("tab.close", { id: placeholder, confirmed: true });
+    await cli("tab.select", { id: first.tab });
+  } catch (e) {
+    notify({ title: "Couldn't move the tab", body: String(e?.message ?? e), level: "error" });
+  }
+}
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -55,6 +99,8 @@ export default class Tabs extends View {
         if (command === "close") closeTab(focused()?.tab ?? spaces().find(s => s.active)?.tabs.find(c => c.active)?.id);
         else if (command.startsWith("close:")) closeTab(command.slice("close:".length));
         else if (command === "close-pane" && focused()?.pane) closePane(focused().pane);
+        // `move:<tab>` (to a new space) or `move:<tab>:<space>`: the tab menu's Move to …, for keys and scripts.
+        else if (command.startsWith("move:")) { const [, tab, space] = command.split(":"); moveTab(tab, space || null); }
         // ks: undo a close (⌘⇧T: the latest; the toast: `undo:<key>`), lib/closing.js.
         else if (command.startsWith("soft-close:")) closing.closeTab(command.slice("soft-close:".length));
         else if (command === "close-space") { const sp = spaces().find(s => s.active); if (sp) closing.askSpace(sp.id); }
@@ -162,6 +208,8 @@ export default class Tabs extends View {
       { label: "Rename", icon: "square-pen", act: () => renameWith("tab.rename", { id }), keys: shortcut(["tab.rename"]) },
       ...(givenTab(id) ? [{ label: "Reset name to automatic", icon: "square-pen", act: () => resetName("tab", id) }] : []),
       { label: "New tab", icon: "plus", act: () => run("tab.new", { space }), keys: shortcut(["tab.new"]) },
+      { label: "Move to a new space", icon: "folder-plus", sep: true, act: () => moveTab(id, null) },
+      ...moveTargets(space).map((s) => ({ label: `Move to ${spaceName(s)}`, icon: "layers", act: () => moveTab(id, s.id) })),
       { label: "Close", icon: "x", sep: true, act: () => closeTab(id), keys: shortcut(["ks-tabs.close", "tab.close"]) },
     ], "tab");
   }
@@ -243,7 +291,7 @@ export default class Tabs extends View {
           if (d?.moved) { cx.stop_propagation(); this.dropTab(d, space, shown); cx.notify(); return; }
           run("tab.select", { id: c.id });
         })
-        .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "ks-tabs", kind: "popup", width: 220, height: 237, props: { menu: { id: c.id, space: space.id } } }); })
+        .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "ks-tabs", kind: "popup", width: 260, height: tabMenuHeight(c.id, space.id), props: { menu: { id: c.id, space: space.id } } }); })
         .when(Boolean(program?.icon), el => el.child(program.tint ? svg(program.icon).size(14).text_color(t.muted) : image(program.icon).size(14)))
         .child(div().max_w(170).truncate().child(name))
         // ks: a pane in this tab is zoomed (Herdr's, or ks-zen's over the window): a badge, as on the pane's header.
