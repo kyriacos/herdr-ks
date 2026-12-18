@@ -63,7 +63,9 @@ The interface font is whatever you pick in Herdr's Settings (the layout sets non
 - **Moving a tab to another space:** right-click the tab → **Move to a new space** (a new space in the tab's folder)
   or **Move to <space>**. Its terminals keep running, agents and scrollback included, and keep their name; a tab
   with several panes arrives with them side by side. You go with the tab. Moving a space's last tab closes that
-  space. (Scripts: `herdr-app do ks-tabs.move:<tab>` or `ks-tabs.move:<tab>:<space>`.)
+  space. Panes whose program has ended stay behind. If a move fails partway, every terminal gets a tab again (in
+  its old space, or the one you're in if that space closed) and a notice says where. (Scripts:
+  `herdr-app do ks-tabs.move:<tab>` or `ks-tabs.move:<tab>:<space>`.)
 - Spaces of the same repo sit together on one card in the sidebar: main checkout first, then each worktree
   with its branch.
 - **New space + worktree** (`cmd-shift-n`, or right-click a space → New worktree): pick a repo (any folder),

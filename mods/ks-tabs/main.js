@@ -33,26 +33,38 @@ const moveTargets = (space) => spaces().filter((s) => s.id !== space);
 export async function moveTab(id, target) {
   const from = spaces().find((s) => s.tabs.some((c) => c.id === id)), tab = from?.tabs.find((c) => c.id === id);
   if (!tab) return;
-  const mine = panes().filter((p) => p.tab === id && p.terminal), terms = mine.map((p) => p.terminal);
-  if (!terms.length) { notify({ title: "Can't move this tab", body: "It has no terminal to move", level: "warning", timeout: 3000 }); return; }
+  // Only running terminals move: a pane whose program has ended can't be parked (and parking failing halfway once
+  // left an agent running with no tab). Ended panes are left behind and go with the old tab.
+  const live = new Set((terminals() ?? []).filter((t) => t.state !== "finished" && t.state !== "exited").map((t) => t.address));
+  const terms = panes().filter((p) => p.tab === id && p.terminal && live.has(p.terminal)).map((p) => p.terminal);
+  if (!terms.length) { notify({ title: "Can't move this tab", body: "Nothing runs in it to move", level: "warning", timeout: 3000 }); return; }
   const name = tab.named ? tab.name : null;
+  let placeholder = null, newSpace = null;
+  const parked = [];
   try {
-    let placeholder = null;
     if (!target) {
       // A new space in the tab's folder; its own first tab goes once the moved one is in.
       const cwd = terminals().find((t) => t.address === terms[0])?.cwd;
       const r = await cli("space.new", { ...(cwd ? { folder: cwd } : {}), focus: false });
-      target = r.space; placeholder = r.tab;
+      target = newSpace = r.space; placeholder = r.tab;
     }
-    for (const t of terms) await cli("terminal.park", { terminal: t });
+    for (const t of terms) { await cli("terminal.park", { terminal: t }); parked.push(t); }
     await cli("space.select", { id: target });
     const first = await cli("terminal.keep", { terminal: terms[0], place: "tab" });
-    for (const t of terms.slice(1)) { await cli("pane.focus", { terminal: terms[0] }); await cli("terminal.keep", { terminal: t, place: "right" }); }
-    if (name) await cli("tab.rename", { id: first.tab, name });
-    if (placeholder) await cli("tab.close", { id: placeholder, confirmed: true });
-    await cli("tab.select", { id: first.tab });
+    parked.shift();
+    for (const t of terms.slice(1)) { await cli("pane.focus", { terminal: terms[0] }); await cli("terminal.keep", { terminal: t, place: "right" }); parked.shift(); }
+    if (name) await cli("tab.rename", { id: first.tab, name }).catch(() => null);
+    if (placeholder) await cli("tab.close", { id: placeholder, confirmed: true }).catch(() => null);
+    await cli("tab.select", { id: first.tab }).catch(() => null);
   } catch (e) {
-    notify({ title: "Couldn't move the tab", body: String(e?.message ?? e), level: "error" });
+    // Nothing is lost: every terminal still without a pane gets a tab back in the space it came from, and a space
+    // made for the move goes again.
+    await cli("space.select", { id: from.id }).catch(() => null);
+    for (const t of parked) await cli("terminal.keep", { terminal: t, place: "tab" }).catch(() => null);
+    if (newSpace && !terms.some((t) => !parked.includes(t))) await cli("space.close", { id: newSpace, confirmed: true }).catch(() => null);
+    // The old space may have closed with its last tab: then they're in the space shown now.
+    const back = spaces().find((x) => x.id === from.id) ?? spaces().find((x) => x.active);
+    notify({ title: "Couldn't move the tab", body: `${String(e?.message ?? e)}. Nothing was lost: its terminals have a tab again in ${spaceName(back)}.`, level: "error" });
   }
 }
 
