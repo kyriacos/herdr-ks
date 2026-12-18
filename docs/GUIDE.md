@@ -534,6 +534,39 @@ inside inactive panes keeps its brightness.
 
 The amount is set in the [settings](#settings) (− / + in 5% steps, or 20 / 35 / 50 / 70%; it changes live).
 
+## ks-orch (experimental)
+
+A separate layout for trying out an orchestrator view: one agent, the lead, with everything it started under it.
+It is a blank slate beside `ks`, not part of it, and changes nothing in the `ks` layout.
+
+Try it, and go back:
+
+```sh
+herdr-app do layout.switch '{"name":"ks-orch"}'
+herdr-app do layout.switch '{"name":"ks"}'
+```
+
+`scripts/install.sh` installs the `ks-orch` mod with the others but only the `ks` layout; copy the layout once
+by hand: `cp layouts/ks-orch.json ~/.config/herdr-app/layouts/`.
+
+- **The lead** is the agent of the focused tab. The picker at the top left pins another one instead (kept until
+  you choose Follow the focused tab again). Under it: every terminal whose `parent` chain leads to it (agents
+  and shells it started with `hc run`), and, under In its tab, the other terminals in the lead's tab (a dev
+  server split beside it).
+- **Tree** (the default): the chosen agent's latest output on top, the rows below with guides. `j`/`k` move,
+  `h`/`l` fold (`h` on a folded or childless row goes to its parent), Enter chooses the row, `/` writes.
+- **Map**: each terminal as a card in a tree, with its status (working, needs you, done, idle) and its latest
+  line; a card that needs you is outlined. Drag the background or scroll to move around; `f` or Fit centres the
+  tree again, and Normal / Compact sets the card size. The drawer beside it shows the chosen agent's output.
+- **Choosing and writing**: click an agent anywhere (a row, a card, a chip under To) to write to it; clicking a
+  shell only shows its output. `@name` at the start of a message chooses too (Enter on a bare `@na` picks the
+  first match). The lead is the default. Enter sends with `hc send`, into the agent's real terminal.
+- `Tab` (or `t` / `m`) switches Tree and Map. The drawer reads the terminal every 2 s, and each card's line
+  every 6 s, only while the window is on screen.
+
+Next, not in this version: reviewing a worker's diff, browsers, check-ins (asking a worker for a line on how it
+is doing), a minimap, and zoom.
+
 ## Settings
 
 Every ks setting in one panel, like Herdr's Settings: the **⚙** at the right of the tab bar, the main menu's

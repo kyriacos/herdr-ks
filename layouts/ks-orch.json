@@ -1,0 +1,22 @@
+{
+  "id": "root",
+  "type": "column",
+  "title": "ks orchestrator (experimental)",
+  "titlebar": "none",
+  "traffic_lights": [12, 11],
+  "background": "canvas",
+  "children": [
+    {
+      "id": "orch-strip",
+      "type": "block",
+      "size": { "px": 34 },
+      "window_drag": true,
+      "content": { "mod": "ks-orch", "props": { "strip": true } }
+    },
+    {
+      "id": "orch",
+      "type": "block",
+      "content": { "mod": "ks-orch" }
+    }
+  ]
+}
