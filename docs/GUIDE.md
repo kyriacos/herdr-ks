@@ -216,7 +216,7 @@ open, the terminals end above it, so it covers the agent's input box and not its
 - **From a script or an agent**: `herdr-app do 'ks-chat.queue:<text>'` queues for the shown tab's agent,
   `'ks-chat.queue:@t7 <text>'` for terminal `t7`; `ks-chat.send:` sends at once.
 
-**Settings › Chat panel** (`cmd-shift-,`): the text size (buttons and rows grow with it), the message box's
+**Settings › Chat panel** (⚙ on the panel's bar, or `cmd-shift-,`): the text size (buttons and rows grow with it), the message box's
 height, the drawers' height, how many terminal rows the open panel covers (the agent's input box: 5 for Claude
 Code), whether a new agent's queue sends by itself, the Chat button at the bottom right, and how much history is
 kept. Presets are edited there too: add, edit (name, text, placeholders), reorder, pin (★, two at most), delete,

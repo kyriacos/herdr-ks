@@ -14,7 +14,7 @@
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, TextareaState, Textarea, InputState, Input } from "gpui-base";
-import { agents, terminals, focused, panes, spaces, theme, shared, setShared, nextCommand, hc, exec, checking, layout, run, settings, props } from "herdr";
+import { agents, terminals, focused, panes, spaces, theme, shared, setShared, nextCommand, hc, exec, checking, layout, run, settings, props, openOverlay } from "herdr";
 import { alpha } from "./lib/color.js";
 import * as M from "./model.js";
 import { pref } from "./lib/prefs.js";
@@ -429,6 +429,7 @@ export default class Chat extends View {
         .child(div().flex_1())
         .child(div().text_size(fs(11)).flex_none().text_color(t.muted).child("Send queue when idle"))
         .child(btn("auto", rec.auto ? "On" : "Off", () => this.change(addr, (x) => ({ ...x, auto: !x.auto })), { on: rec.auto, tip: "Each time this agent goes idle, the next queued message goes" }))
+        .child(icon("settings", "⚙", "Chat panel settings: text size, presets…", () => openOverlay({ mod: "ks-settings", kind: "dialog", width: 860, height: 620, props: { section: "chat" } })))
         .child(icon("close", "⌄", "Close (Esc, ⌘⇧I): back to the agent's own input", () => this.setOpen(false))))
       // Pinned presets, the box, placeholders and the send buttons.
       .child(v_flex().px(10).pb(10).gap(6)
