@@ -61,10 +61,16 @@ export function withAgent(data, address, change, auto = true) {
 
 // ---- Queue ----------------------------------------------------------------------------------------------------------
 
-export function enqueue(agent, text, from) {
+// `images`: pictures that go with this message ({ id, name, rel, path, w, h }); their paths are added when it's sent.
+export function enqueue(agent, text, from, images = []) {
   const t = String(text ?? "").trim();
-  if (!t) return agent;
-  return { ...agent, queue: [...agent.queue, { id: newId(), text: t, from }] };
+  if (!t && !images?.length) return agent;
+  return { ...agent, queue: [...agent.queue, { id: newId(), text: t, from, ...(images?.length ? { images } : {}) }] };
+}
+
+// Takes one picture off a queued message.
+export function dropImage(agent, id, imageId) {
+  return { ...agent, queue: agent.queue.map((x) => (x.id === id ? { ...x, images: (x.images ?? []).filter((i) => i.id !== imageId) } : x)) };
 }
 
 export function move(agent, id, by) {

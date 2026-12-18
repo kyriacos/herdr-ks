@@ -195,11 +195,14 @@ closes it and the agent's own input box is back. It shows only while the shown t
 open, the terminals end above it, so it covers the agent's input box and not its output. It follows the box as it
 grows: the lines Claude Code lists under it while subagents or shells run are covered too.
 
-- **Writing**: Enter (or Queue) queues the message; an idle agent with nothing queued gets it at once.
+- **Writing**: Enter (or Queue) queues the message; an idle agent with nothing queued gets it at once, unless
+  its Send queue when idle is off (then it always waits for Send next or →).
   `cmd-enter` (or Send now) sends it at once, past anything queued. `shift-enter` starts a new line. A pinned
   preset queues on a click, and sends at once on `cmd`-click.
 - **Pictures**: `cmd-v` with a picture on the clipboard, or files dropped on the panel, attach it (a thumbnail
-  above the box, × removes it). It goes with the message as its path, which the agent opens.
+  above the box, × removes it). A queued message keeps its pictures as thumbnails (click opens, × takes one off
+  that message), and ✎ puts the text and the pictures back in the box. They go as their paths when the message is
+  sent, which the agent opens.
 - **Drawers**: History, Queue and Presets open and close per agent, so switching agents shows each as you left
   it. That's kept only while Herdr runs. Queue shows only while messages wait: it closes when the queue empties,
   so the panel shrinks back, and opens when you queue one.

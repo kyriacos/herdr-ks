@@ -69,7 +69,7 @@ export default class Chat extends View {
     this.presetName.on("submit", (_e, cx) => this.savePreset(cx));
     this.naming = false;
     this.images = [];    // pictures pasted or dropped into the box, sent as their paths
-    this.cover = null;   // rows of the agent's input box, as last read from its screen (Auto)
+    this.covers = {};    // address -> rows of its input box, as last read from its screen (Auto)
     this.drawers = {};   // address -> { history, queue, presets }: open drawers, this run only
     this.vars = {};      // address -> { branch, cwd, repo, ticket, pr, at, prAt }
     this.sending = {};   // address -> true while a send is out
@@ -126,15 +126,18 @@ export default class Chat extends View {
     return A.find((a) => a.address === this.target) ?? null;
   }
 
+  // Each agent's own reading, so switching tabs never borrows another agent's box size.
   followInput(cx) {
     if (!this.isOpen() || !this.target || pref("chatCoverRows") !== "auto" || window_hidden()) return;
     const rows = inputRows(this.target);
-    if (rows != null && rows !== this.cover) { this.cover = rows; cx.notify(); }
+    if (rows != null && rows !== this.covers[this.target]) { this.covers[this.target] = rows; cx.notify(); }
   }
   coverRows() {
     const p = pref("chatCoverRows");
-    if (p === "auto") return Math.min(30, this.cover ?? 5);
-    return num("chatCoverRows", 5, 0, 30);
+    if (p !== "auto") return num("chatCoverRows", 5, 0, 30);
+    // Not read yet for this agent (just switched to it): read it now rather than wait for the timer.
+    if (this.target && this.covers[this.target] == null) this.covers[this.target] = inputRows(this.target) ?? undefined;
+    return Math.min(30, this.covers[this.target] ?? 5);
   }
 
   // chat-pad: as tall as the panel less what it covers of the terminal (the agent's input box), or hidden.
@@ -183,8 +186,9 @@ export default class Chat extends View {
   }
 
   // ---- Sending -----------------------------------------------------------------------------------------------------------
-  // Sends `text` to the agent now. `id`: a queued message it takes out of the queue. Returns true when it went.
-  async sendNow(address, text, from, id, cx) {
+  // Sends `text` (and `images`, as their paths after it) to the agent now. `id`: a queued message it takes out of
+  // the queue. Returns true when it went.
+  async sendNow(address, text, from, id, cx, images = []) {
     if (!address || this.sending[address]) return false;
     this.sending[address] = true; cx.notify();
     try {
@@ -195,9 +199,10 @@ export default class Chat extends View {
         this.flash(why, true, cx);
         return false;
       }
-      const r = await hc(["send", address, f.text]).catch((e) => ({ code: 1, stderr: String(e) }));
+      const full = (f.text + imageLines(images)).trim();
+      const r = await hc(["send", address, full]).catch((e) => ({ code: 1, stderr: String(e) }));
       if (r.code !== 0) { this.flash(`Couldn't send: ${(r.stderr || r.stdout || "").trim().slice(0, 160)}`, true, cx); return false; }
-      this.change(address, (a) => M.sent(a, { id, text: f.text, from, at: Date.now() }, num("chatHistoryMax", 200, 10, 2000)));
+      this.change(address, (a) => M.sent(a, { id, text: full, from, at: Date.now() }, num("chatHistoryMax", 200, 10, 2000)));
       return true;
     } finally {
       this.sending[address] = false; cx.notify();
@@ -228,8 +233,9 @@ export default class Chat extends View {
           // while nobody looked) is a status of its own that `--if` can't name, so that one is checked just before.
           const now = terminals().find((x) => x.address === address)?.status ?? status;
           if (!M.calm(now)) return;
-          const r = await hc(["send", ...(now === "idle" ? ["--if", "idle"] : []), address, f.text]).catch((e) => ({ code: 1, stderr: String(e) }));
-          if (r.code === 0) this.change(address, (a) => M.sent(a, { id: item.id, text: f.text, from: "queue", at: Date.now() }, num("chatHistoryMax", 200, 10, 2000)));
+          const full = (f.text + imageLines(item.images)).trim();
+          const r = await hc(["send", ...(now === "idle" ? ["--if", "idle"] : []), address, full]).catch((e) => ({ code: 1, stderr: String(e) }));
+          if (r.code === 0) this.change(address, (a) => M.sent(a, { id: item.id, text: full, from: "queue", at: Date.now() }, num("chatHistoryMax", 200, 10, 2000)));
         } finally {
           this.sending[address] = false; cx.notify();
         }
@@ -253,12 +259,10 @@ export default class Chat extends View {
     const a = this.agentNow();
     if (!a || (!text.trim() && !this.images.length)) { this.box.set_value(text.replace(/\n+$/, "")); return; }
     if (this.goesNow(a)) { this.sendBox(text, cx); return; }
-    this.change(a.address, (x) => M.enqueue(x, this.withImages(text), "typed"));
+    this.change(a.address, (x) => M.enqueue(x, text, "typed", this.images));
     this.setDrawers(a.address, { queue: true });
     this.box.set_value(""); this.images = []; cx.notify();
   }
-  // The pictures pasted or dropped in go as their paths after the text (Claude Code opens them from there).
-  withImages(text) { return (text.trim() + imageLines(this.images)).trim(); }
   // Which drawers are open, per agent, for this run only (not saved): switching agents shows each as you left it.
   // An agent not opened yet starts with them closed, Queue open when messages wait.
   drawersOf(address, rec) {
@@ -267,13 +271,15 @@ export default class Chat extends View {
   setDrawers(address, patch) {
     this.drawers[address] = { ...this.drawersOf(address, this.record(address)), ...patch };
   }
-  goesNow(a) { return !this.record(a.address).queue.length && M.calm(a.status) && !this.sending[a.address]; }
+  // With Send queue when idle off for this agent, Queue always queues: nothing goes until you send it.
+  goesNow(a) { const r = this.record(a.address); return r.auto && !r.queue.length && M.calm(a.status) && !this.sending[a.address]; }
   sendBox(text, cx) {
     const a = this.agentNow();
     if (!a || (!text.trim() && !this.images.length)) return;
-    const images = this.images, full = this.withImages(text);
+    // The pictures pasted or dropped in go as their paths after the text (Claude Code opens them from there).
+    const images = this.images;
     this.box.set_value(""); this.images = [];
-    cx.spawn(async (cx) => { if (!(await this.sendNow(a.address, full, "typed", null, cx))) { this.box.set_value(text); this.images = images; } });
+    cx.spawn(async (cx) => { if (!(await this.sendNow(a.address, text.trim(), "typed", null, cx, images))) { this.box.set_value(text); this.images = images; } });
   }
   flash(text, error, cx) {
     this.note = { text, error, until: Date.now() + 5000 };
@@ -390,13 +396,14 @@ export default class Chat extends View {
         .border_color(q.stuck ? alpha(t.blocked, "88") : next ? alpha(t.accent, "66") : t.border).bg(next ? alpha(t.accent, "14") : t.background)
         .child(div().flex_none().w(14).text_size(fs(11)).text_color(t.muted).child(String(i + 1)))
         .child(v_flex().flex_1().min_w(0).gap(2)
-          .child(div().text_size(fs(11.5)).child(q.text))
+          .when(Boolean(q.text), (e) => e.child(div().text_size(fs(11.5)).child(q.text)))
+          .when(Boolean(q.images?.length), (e) => e.child(attachRow(q.images, t, `qi-${q.id}`, { onRemove: (img) => this.change(addr, (x) => M.dropImage(x, q.id, img.id)) })))
           .when(Boolean(preview) && preview !== q.text, (e) => e.child(div().text_size(fs(10.5)).text_color(t.muted).child(`sends as: ${preview}`)))
           .child(div().text_size(fs(10)).text_color(q.stuck ? t.blocked : next ? t.accent : t.dim).child(sub)))
         .child(icon(`qu-${q.id}`, "↑", "Move up", () => this.change(addr, (x) => M.move(x, q.id, -1))))
         .child(icon(`qd-${q.id}`, "↓", "Move down", () => this.change(addr, (x) => M.move(x, q.id, 1))))
-        .child(icon(`qs-${q.id}`, "→", "Send this now", (cx) => cx.spawn(async (cx) => this.sendNow(addr, q.text, "queue", q.id, cx))))
-        .child(icon(`qe-${q.id}`, "✎", "Edit: back into the box", (cx) => { this.change(addr, (x) => M.removeQueued(x, q.id)); this.box.set_value(q.text); this.box.focus(); cx.notify(); }))
+        .child(icon(`qs-${q.id}`, "→", "Send this now", (cx) => cx.spawn(async (cx) => this.sendNow(addr, q.text, "queue", q.id, cx, q.images ?? []))))
+        .child(icon(`qe-${q.id}`, "✎", "Edit: back into the box, with its pictures", (cx) => { this.change(addr, (x) => M.removeQueued(x, q.id)); this.box.set_value(q.text); this.images = [...this.images, ...(q.images ?? [])]; this.box.focus(); cx.notify(); }))
         .child(icon(`qx-${q.id}`, "×", "Remove", () => this.change(addr, (x) => M.removeQueued(x, q.id))));
     });
 
@@ -420,7 +427,7 @@ export default class Chat extends View {
     // An empty queue keeps its drawer shut, so the panel stays small; queueing opens it again.
     const queueOpen = d.queue && rec.queue.length > 0;
     if (queueOpen) drawers.push(drawer("dq", "Queue", rec.auto ? "one message each time it goes idle" : "paused",
-      (cx) => setDrawer("queue", cx), queue, rec.queue.length ? btn("q-next", "Send next", (cx) => cx.spawn(async (cx) => this.sendNow(addr, rec.queue[0].text, "queue", rec.queue[0].id, cx)), { tip: "Send the first one now" }) : null));
+      (cx) => setDrawer("queue", cx), queue, rec.queue.length ? btn("q-next", "Send next", (cx) => cx.spawn(async (cx) => this.sendNow(addr, rec.queue[0].text, "queue", rec.queue[0].id, cx, rec.queue[0].images ?? [])), { tip: "Send the first one now" }) : null));
     if (d.presets) drawers.push(drawer("dp", "Presets", "", (cx) => setDrawer("presets", cx), presets, presetExtra));
 
     const pinned = this.presets().filter((p) => p.pinned).sort((x, y) => (x.pinnedAt ?? 0) - (y.pinnedAt ?? 0)).map((p) => {
