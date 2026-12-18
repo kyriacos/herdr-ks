@@ -17,6 +17,7 @@ It installs next to whatever you already use in Herdr and changes nothing else.
 - **Changes that follow the agent.** The diff panel shows the checkouts an agent is working in (Claude Code, Codex or any other), across repos on the same branch. [More](docs/GUIDE.md#changes-panel)
 - **Review like a pull request.** A file or a whole branch, inline or side by side, with vim keys. [More](docs/GUIDE.md#reviewing)
 - **Send comments to the agent.** Comment on any line, then send them all in one message. [More](docs/GUIDE.md#comments-and-sending-them-to-an-agent)
+- **Chat with the agent, with a queue.** A panel over the agent's input box: what you sent it, follow-ups queued to go one by one as it goes idle, and presets with placeholders like `{branch}`. [More](docs/GUIDE.md#chat-panel)
 - **Pull requests in view.** Your open PRs with CI, review and merge state; message the agent on a PR, or start one. [More](docs/GUIDE.md#pull-requests)
 - **A dashboard of what you did.** Today, this week and this month: merged PRs, tasks done, Linear ids, for every repo or a view of the ones you pick (one GitHub org, say), and prompts that summarise it with Claude, every run kept. [More](docs/GUIDE.md#dashboard)
 - **Notes and tasks.** A scratchpad and a kanban board per space, which agents can add to with `ks-task`; a task an agent works on shows its status, PR, Linear issue and worktree, and its live screen. [More](docs/GUIDE.md#tasks)
@@ -60,6 +61,7 @@ These work only while the layout shows. [All keys](docs/GUIDE.md#all-keys) are i
 | `cmd-shift-e` / `g` / `u` | Files / Changes / PRs panel |
 | `cmd-shift-j` / `k` | Notes / Tasks panel |
 | `cmd-shift-m` | Show or hide My PRs |
+| `cmd-shift-i` | Chat panel |
 | `cmd-shift-t` | Undo the last close |
 | `ctrl-;` | Key mode (a strip shows its keys) |
 | `cmd-shift-z` / `f` | Zen mode / Focus mode |

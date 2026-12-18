@@ -5,15 +5,22 @@
 //   ks-tabs.confirm-close / ks-pane.confirm-close (asking before closing), ks.prefs (lib/prefs.js: undo time,
 //   resume card, idle main checkouts, PR toasts, layout and mod options), ks.sessions (remembered Claude sessions),
 //   and the GitHub cache. Layout: which sidebar sections and panel buttons show, the side panel's side and the
-//   sidebar's order (lib/arrange.js applies those with layout.set).
+//   sidebar's order (lib/arrange.js applies those with layout.set). Chat: the chat panel's options (ks.prefs) and its
+//   presets (shared "ks-chat", `presets`; lib/chatpresets.js).
 import { View, div } from "gpui-kit";
-import { h_flex, v_flex, InputState, Input } from "gpui-base";
+import { h_flex, v_flex, InputState, Input, TextareaState, Textarea } from "gpui-base";
 import { run, theme, props, closeOverlay, shared, setShared, layout, exec, appHome, notify, settings } from "herdr";
 import { focusOn, focusLevel, setFocus } from "./lib/focus.js";
 import { prefs, setPref, DEFAULTS } from "./lib/prefs.js";
 import * as cache from "./lib/cache.js";
 import { SIDEBAR, PANELS, arrange, node } from "./lib/arrange.js";
 import { alpha } from "./lib/color.js";
+import * as CP from "./lib/chatpresets.js";
+
+// The chat panel's presets, kept with its queues and history in shared "ks-chat".
+const chatData = () => shared("ks-chat") ?? {};
+const chatPresets = () => CP.presetsOf(chatData());
+const setChatPresets = (list) => setShared("ks-chat", { ...chatData(), presets: list });
 
 const SECTIONS = [
   ["layout", "Layout"],
@@ -27,6 +34,7 @@ const SECTIONS = [
   ["closing", "Tabs & closing"],
   ["sessions", "Claude sessions"],
   ["prs", "Pull requests"],
+  ["chat", "Chat panel"],
   ["panels", "Panels"],
   ["storage", "Storage"],
   ["about", "About"],
@@ -97,7 +105,7 @@ export default class Settings extends View {
         .bg(this.at === id ? t.selected : t.popover).text_color(this.at === id ? t.foreground : t.muted).text_size(12.5)
         .hover((s) => s.bg(t.hover)).on_click((_e, cx) => { this.at = id; cx.notify(); }).child(label)));
     return v_flex().id("ks-settings").track_focus(this.handle).size_full().min_h(0).p(18).gap(14).bg(t.popover).text_color(t.foreground)
-      .on_key_down((e, cx) => { if (e.keystroke === "escape") { this.close(); cx.stop_propagation(); } })
+      .on_key_down((e, cx) => { if (e.keystroke === "escape") { if (this.editing) this.cancelPreset(cx); else this.close(); cx.stop_propagation(); } })
       .child(h_flex().items_center().gap(10)
         .child(div().text_size(16).font_semibold().child("herdr-ks settings"))
         .child(div().text_size(11.5).text_color(t.dim).child("for the ks layout's own mods · changes apply at once"))
@@ -123,6 +131,85 @@ export default class Settings extends View {
     const note = (text) => div().text_size(11.5).text_color(t.muted).child(text);
     const heading = (text) => div().pb(14).text_size(15).font_semibold().child(text);
     return { btn, row, choice, meter, note, heading };
+  }
+
+  // The preset being edited: { id (null: a new one), name: InputState, text: TextareaState }. Made in a click (text
+  // states can't be made while drawing).
+  editPreset(p, cx) {
+    this.editing?.name.release(); this.editing?.text.release();
+    const name = InputState.new({ value: p?.name ?? "", placeholder: "Name (empty: its first words)" });
+    const text = TextareaState.new({ value: p?.text ?? "", placeholder: "What it sends. Placeholders: {branch}, {repo}, {pr}, {ticket}, {cwd}", rows: 3 });
+    text.set_auto_grow(3, 8);
+    this.editing = { id: p?.id ?? null, name, text };
+    text.focus();
+    cx.notify();
+  }
+  savePreset(cx) {
+    const e = this.editing;
+    if (!e) return;
+    const name = e.name.value(), text = e.text.value();
+    if (!text.trim()) { notify({ title: "A preset needs some text", level: "warning", timeout: 2500 }); return; }
+    setChatPresets(e.id ? CP.updatePreset(chatPresets(), e.id, name, text) : CP.addPreset(chatPresets(), name, text));
+    this.cancelPreset(cx);
+  }
+  cancelPreset(cx) {
+    this.editing?.name.release(); this.editing?.text.release();
+    this.editing = null; this.handle.focus(); cx.notify();
+  }
+
+  chatSection(t) {
+    const { btn, row, choice, note, heading } = this.ui(t);
+    const p = prefs();
+    const field = (el) => el.w_full().px(10).rounded(6).border(1).border_color(t.input).bg(t.background).text_color(t.foreground).text_size(12.5);
+    const small = (id, label, tip, act, tone = t.muted) => div().id(id).size(24).flex().flex_none().items_center().justify_center().rounded(6)
+      .text_size(13).text_color(tone).cursor_pointer().tooltip(tip).hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .on_click((_e, cx) => { cx.stop_propagation(); act(cx); cx.notify(); }).child(label);
+    const editor = (e) => v_flex().gap(8).p(10).rounded(8).border_1().border_color(alpha(t.accent, "88")).bg(alpha(t.accent, "0d"))
+      .child(div().text_size(11.5).text_color(t.dim).child(e.id ? "Edit preset" : "New preset"))
+      .child(field(Input.new(e.name).h(30).items_center()))
+      .child(div().w_full().px(10).py(6).rounded(6).border(1).border_color(t.input).bg(t.background)
+        .child(Textarea.new(e.text).w_full().text_size(12.5).text_color(t.foreground).font_family(settings().font_family ?? "JetBrains Mono")))
+      .child(h_flex().gap(8).items_center()
+        .child(div().flex_1().text_size(11).text_color(t.dim).child(CP.PLACEHOLDERS.map((x) => `{${x.key}} ${x.about}`).join(" · ")))
+        .child(btn("cp-cancel", "Cancel", (cx) => this.cancelPreset(cx)))
+        .child(btn("cp-save", "Save", (cx) => this.savePreset(cx), true)));
+    const list = chatPresets();
+    const presets = list.map((x, i) => this.editing?.id === x.id ? editor(this.editing)
+      : h_flex().id(`cp-${x.id}`).gap(6).px(8).py(6).items_center().rounded(7).border_1().border_color(t.border).bg(t.background)
+        .child(small(`cp-pin-${x.id}`, x.pinned ? "★" : "☆", x.pinned ? "Pinned above the box: unpin" : "Pin above the box (two at most)", () => setChatPresets(CP.togglePin(chatPresets(), x.id)), x.pinned ? t.working : t.dim))
+        .child(v_flex().flex_1().min_w(0).gap(2)
+          .child(div().text_size(12.5).font_medium().child(x.name))
+          .child(div().text_size(11.5).text_color(t.muted).child(x.text)))
+        .child(small(`cp-up-${x.id}`, "↑", "Move up", () => setChatPresets(CP.movePreset(chatPresets(), x.id, -1))))
+        .child(small(`cp-dn-${x.id}`, "↓", "Move down", () => setChatPresets(CP.movePreset(chatPresets(), x.id, 1))))
+        .child(small(`cp-ed-${x.id}`, "✎", "Edit", (cx) => this.editPreset(x, cx)))
+        .child(small(`cp-x-${x.id}`, "×", "Delete", () => setChatPresets(CP.removePreset(chatPresets(), x.id)))));
+    return v_flex().child(heading("Chat panel"))
+      .child(note("The panel over the agent's input box (⌘⇧I): history, a queue sent as the agent goes idle, and presets."))
+      .child(div().h(14))
+      .child(row(`Text size: ${p.chatTextSize} px`, "The panel's text; its buttons and rows grow with it.",
+        ...[11, 12, 13, 14, 15].map((v) => btn(`cts-${v}`, String(v), () => setPref("chatTextSize", v), p.chatTextSize === v))))
+      .child(row(`Message box: ${p.chatBoxRows} row${p.chatBoxRows === 1 ? "" : "s"}`, "How tall the box is when empty. It grows with what you write, up to 8 rows.",
+        ...[1, 2, 3, 4].map((v) => btn(`cbr-${v}`, String(v), () => setPref("chatBoxRows", v), p.chatBoxRows === v))))
+      .child(row("Drawer height", "History, Queue and Presets, when open.",
+        ...choice("cdh", [[160, "Short"], [216, "Normal"], [300, "Tall"], [420, "Taller"]], p.chatDrawerHeight, (v) => setPref("chatDrawerHeight", v))))
+      .child(row(`Covers ${p.chatCoverRows} terminal rows`, "How much of the terminal the open panel lies over: the agent's own input box. Claude Code's box and the status line under it are 5. Fewer shows more of it; more hides more of the agent's output.",
+        ...[3, 4, 5, 6, 7].map((v) => btn(`ccr-${v}`, String(v), () => setPref("chatCoverRows", v), p.chatCoverRows === v))))
+      .child(row("Send the queue when the agent is idle", "The start for an agent new to the panel. Each agent keeps its own switch (Send queue when idle, in the panel).",
+        ...choice("cauto", [[true, "On"], [false, "Off"]], p.chatAutoSend !== false, (v) => setPref("chatAutoSend", v))))
+      .child(row("Chat button", "The small button at the bottom right of the terminals while the panel is closed. Chat in the pane header and the status bar stay either way.",
+        ...choice("cbtn", [[true, "Shown"], [false, "Hidden"]], p.chatButton !== false, (v) => setPref("chatButton", v))))
+      .child(row("History", "Messages kept for each agent.",
+        ...choice("chist", [[50, "50"], [200, "200"], [500, "500"]], p.chatHistoryMax, (v) => setPref("chatHistoryMax", v))))
+      .child(h_flex().pt(6).pb(8).items_center().gap(8)
+        .child(div().text_size(13).font_medium().child(`Presets (${list.length})`))
+        .child(div().flex_1())
+        .child(btn("cp-reset", "Reset to the defaults", (cx) => { setChatPresets(CP.DEFAULT_PRESETS); this.cancelPreset(cx); }))
+        .child(btn("cp-new", "+ New preset", (cx) => this.editPreset(null, cx), true)))
+      .child(div().pb(10).text_size(11.5).text_color(t.dim).child("★ pins a preset above the message box (two at most). The order here is the order in the panel."))
+      .child(v_flex().gap(6).pb(20)
+        .when(Boolean(this.editing) && !this.editing.id, (e) => e.child(editor(this.editing)))
+        .children(presets));
   }
 
   section(id, t) {
@@ -284,6 +371,7 @@ export default class Settings extends View {
           .child(row("Notifications", "A toast when a PR's CI turns red or green, it's approved, changes are requested, or it's merged or closed.",
             ...choice("toasts", [[true, "On"], [false, "Off"]], p.prToasts, (v) => setPref("prToasts", v))));
       }
+      case "chat": return this.chatSection(t);
       case "panels":
         return v_flex().child(heading("Panels"))
           .child(row("Hide idle main checkouts", "In the Changes, Files and PRs panels, leave out a main checkout on main/master with nothing changed (unless it's where you are).",

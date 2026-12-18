@@ -26,6 +26,14 @@ export const DEFAULTS = {
   zoomTerminals: false, // ks-settings' zoom also scales the terminals' text (off: it keeps it as it is)
   linearWorkspace: "", // Linear issue ids open at linear.app/<this>/issue/<id> ("" : learned from the last Linear link)
   agentProcs: true,    // the Agents list's "N procs" chip and the process lookups behind it
+  // Chat panel (ks-chat)
+  chatTextSize: 12,    // its text, in px (the rest of the panel scales with it)
+  chatBoxRows: 2,      // the message box's rows before it grows (up to 8)
+  chatDrawerHeight: 216, // History, Queue and Presets drawers, in px
+  chatCoverRows: 5,    // terminal rows the open panel covers: the agent's own input box (Claude Code: 5)
+  chatAutoSend: true,  // an agent new to the panel sends its queue each time it goes idle
+  chatButton: true,    // the Chat button at the bottom right of the terminals while the panel is closed
+  chatHistoryMax: 200, // messages kept per agent in History
 };
 export const prefs = () => ({ ...DEFAULTS, ...(shared(KEY) ?? {}) });
 export const pref = (k) => prefs()[k];
