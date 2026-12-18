@@ -30,7 +30,8 @@ export const DEFAULTS = {
   chatTextSize: 12,    // its text, in px (the rest of the panel scales with it)
   chatBoxRows: 2,      // the message box's rows before it grows (up to 8)
   chatDrawerHeight: 216, // History, Queue and Presets drawers, in px
-  chatCoverRows: 5,    // terminal rows the open panel covers: the agent's own input box (Claude Code: 5)
+  chatCoverRows: "auto", // terminal rows the open panel covers: "auto" (read from the agent's screen: its input box and
+                       // the lines under it) or a number
   chatAutoSend: true,  // an agent new to the panel sends its queue each time it goes idle
   chatButton: true,    // the Chat button at the bottom right of the terminals while the panel is closed
   chatHistoryMax: 200, // messages kept per agent in History

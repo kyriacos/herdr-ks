@@ -193,8 +193,9 @@ export default class Settings extends View {
         ...[1, 2, 3, 4].map((v) => btn(`cbr-${v}`, String(v), () => setPref("chatBoxRows", v), p.chatBoxRows === v))))
       .child(row("Drawer height", "History, Queue and Presets, when open.",
         ...choice("cdh", [[160, "Short"], [216, "Normal"], [300, "Tall"], [420, "Taller"]], p.chatDrawerHeight, (v) => setPref("chatDrawerHeight", v))))
-      .child(row(`Covers ${p.chatCoverRows} terminal rows`, "How much of the terminal the open panel lies over: the agent's own input box. Claude Code's box and the status line under it are 5. Fewer shows more of it; more hides more of the agent's output.",
-        ...[3, 4, 5, 6, 7].map((v) => btn(`ccr-${v}`, String(v), () => setPref("chatCoverRows", v), p.chatCoverRows === v))))
+      .child(row(p.chatCoverRows === "auto" ? "Covers the agent's input box" : `Covers ${p.chatCoverRows} terminal rows`, "How much of the terminal the open panel lies over. Auto finds Claude Code's input box on its screen and covers it and the lines under it (they grow while subagents or shells run). A number: always that many rows, for other agents.",
+        btn("ccr-auto", "Auto", () => setPref("chatCoverRows", "auto"), p.chatCoverRows === "auto"),
+        ...[3, 4, 5, 6, 7, 8].map((v) => btn(`ccr-${v}`, String(v), () => setPref("chatCoverRows", v), p.chatCoverRows === v))))
       .child(row("Send the queue when the agent is idle", "The start for an agent new to the panel. Each agent keeps its own switch (Send queue when idle, in the panel).",
         ...choice("cauto", [[true, "On"], [false, "Off"]], p.chatAutoSend !== false, (v) => setPref("chatAutoSend", v))))
       .child(row("Chat button", "The small button at the bottom right of the terminals while the panel is closed. Chat in the pane header and the status bar stay either way.",

@@ -192,11 +192,14 @@ modes editor).
 A panel for writing to the agent of the shown tab, laid over the bottom of the terminals where the agent's own
 input box is. Open it with `cmd-shift-i`, the Chat button at the bottom right of the terminals, Chat in an agent pane's header, or Chat in the status bar; Esc or ⌄
 closes it and the agent's own input box is back. It shows only while the shown tab has an agent. While it is
-open, the terminals end above it, so it covers the agent's input box and not its output.
+open, the terminals end above it, so it covers the agent's input box and not its output. It follows the box as it
+grows: the lines Claude Code lists under it while subagents or shells run are covered too.
 
 - **Writing**: Enter (or Queue) queues the message; an idle agent with nothing queued gets it at once.
   `cmd-enter` (or Send now) sends it at once, past anything queued. `shift-enter` starts a new line. A pinned
   preset queues on a click, and sends at once on `cmd`-click.
+- **Pictures**: `cmd-v` with a picture on the clipboard, or files dropped on the panel, attach it (a thumbnail
+  above the box, × removes it). It goes with the message as its path, which the agent opens.
 - **Drawers**: History, Queue and Presets open and close per agent, so switching agents shows each as you left
   it. That's kept only while Herdr runs. Queue shows only while messages wait: it closes when the queue empties,
   so the panel shrinks back, and opens when you queue one.
@@ -217,8 +220,8 @@ open, the terminals end above it, so it covers the agent's input box and not its
   `'ks-chat.queue:@t7 <text>'` for terminal `t7`; `ks-chat.send:` sends at once.
 
 **Settings › Chat panel** (⚙ on the panel's bar, or `cmd-shift-,`): the text size (buttons and rows grow with it), the message box's
-height, the drawers' height, how many terminal rows the open panel covers (the agent's input box: 5 for Claude
-Code), whether a new agent's queue sends by itself, the Chat button at the bottom right, and how much history is
+height, the drawers' height, how many terminal rows the open panel covers (Auto finds the agent's input box; or a
+fixed number), whether a new agent's queue sends by itself, the Chat button at the bottom right, and how much history is
 kept. Presets are edited there too: add, edit (name, text, placeholders), reorder, pin (★, two at most), delete,
 or reset to the defaults.
 

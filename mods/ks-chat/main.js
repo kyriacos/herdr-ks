@@ -14,7 +14,8 @@
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, TextareaState, Textarea, InputState, Input } from "gpui-base";
-import { agents, terminals, focused, panes, spaces, theme, shared, setShared, nextCommand, hc, exec, checking, layout, run, settings, props, openOverlay } from "herdr";
+import { agents, terminals, focused, panes, spaces, theme, shared, setShared, nextCommand, hc, exec, checking, layout, run, settings, props, openOverlay, terminalRows, window, appHome } from "herdr";
+import { onPasteImage, attachRow, addPaths, imageLines } from "./lib/attach.js";
 import { alpha } from "./lib/color.js";
 import * as M from "./model.js";
 import { pref } from "./lib/prefs.js";
@@ -25,6 +26,22 @@ const PAD = "chat-pad";
 // prompt line and the status line under it), in terminal rows; the panel covers that much of the terminal and
 // chat-pad makes room for the rest of it.
 const num = (k, d, lo, hi) => Math.min(hi, Math.max(lo, Number(pref(k)) || d));
+// Where the agent's own input box starts, counted in rows up from the bottom of its screen: Claude Code draws a rule,
+// the ❯ prompt line(s), a rule, then its status lines (more of them while subagents or shells run). The last ❯ line
+// with a rule right above it is the box. null when the screen doesn't look like that (another agent, a dialog).
+const window_hidden = () => window()?.visible === false;
+const RULE = /^\s*[─━]{8,}/, PROMPT = /^\s*[❯>]\s?/;
+function inputRows(address) {
+  const head = terminalRows(address, 0, 1);
+  if (!head?.total) return null;
+  const n = Math.min(80, head.total), r = terminalRows(address, head.total - n, n);
+  if (!r?.rows?.length) return null;
+  const lines = r.rows.map((row) => row.cells.map((c) => c.text || " ").join(""));
+  for (let i = lines.length - 1; i > 0; i--) {
+    if (PROMPT.test(lines[i]) && RULE.test(lines[i - 1])) return lines.length - (i - 1);
+  }
+  return null;
+}
 const fs = (n) => Math.round(n * num("chatTextSize", 12, 9, 20) / 12 * 10) / 10;
 const base = (p) => String(p ?? "").replace(/\/+$/, "").split("/").pop();
 const stop = (_e, cx) => cx.stop_propagation();
@@ -38,18 +55,21 @@ function findNode(node, id) {
 export default class Chat extends View {
   init(_props, cx) {
     if (props()?.pad) return;
-    this.box = TextareaState.new({ placeholder: "Message the agent…   (shift-Enter: new line)", rows: 2 });
+    this.box = TextareaState.new({ placeholder: "Message the agent…   (shift-Enter: new line · ⌘V pastes a picture)", rows: 2 });
     this.rows = num("chatBoxRows", 2, 1, 8);
     this.box.set_auto_grow(this.rows, Math.max(this.rows, 8));
     this.box.on("submit", (e, cx) => this.submit(e, cx));
     this.box.on("change", (_e, cx) => cx.notify());
     this.box.on("focus", (_e, cx) => { this.boxFocused = true; cx.notify(); });
+    onPasteImage(this.box, (a, cx) => { this.images.push(a); cx.notify(); }, (on, cx) => { this.pasting = on; cx.notify(); });
     this.box.on("blur", (_e, cx) => { this.boxFocused = false; cx.notify(); });
     this.panelH = 0;     // the panel's height, in layout px
     this.pad = null;     // chat-pad as last set: null hidden, else its px
     this.presetName = InputState.new({ placeholder: "Preset name" });
     this.presetName.on("submit", (_e, cx) => this.savePreset(cx));
     this.naming = false;
+    this.images = [];    // pictures pasted or dropped into the box, sent as their paths
+    this.cover = null;   // rows of the agent's input box, as last read from its screen (Auto)
     this.drawers = {};   // address -> { history, queue, presets }: open drawers, this run only
     this.vars = {};      // address -> { branch, cwd, repo, ticket, pr, at, prAt }
     this.sending = {};   // address -> true while a send is out
@@ -69,6 +89,8 @@ export default class Chat extends View {
       }
     });
     cx.timer.every(1500, (cx) => this.drain(cx));
+    // While open, follow the agent's input box: it grows and moves (subagents and shells listed under it).
+    cx.timer.every(700, (cx) => this.followInput(cx));
     // Agents closed for good: their record goes (a terminal resumed after a reboot keeps its address).
     cx.timer.every(60000, () => this.prune());
   }
@@ -104,11 +126,22 @@ export default class Chat extends View {
     return A.find((a) => a.address === this.target) ?? null;
   }
 
+  followInput(cx) {
+    if (!this.isOpen() || !this.target || pref("chatCoverRows") !== "auto" || window_hidden()) return;
+    const rows = inputRows(this.target);
+    if (rows != null && rows !== this.cover) { this.cover = rows; cx.notify(); }
+  }
+  coverRows() {
+    const p = pref("chatCoverRows");
+    if (p === "auto") return Math.min(30, this.cover ?? 5);
+    return num("chatCoverRows", 5, 0, 30);
+  }
+
   // chat-pad: as tall as the panel less what it covers of the terminal (the agent's input box), or hidden.
   syncPad(show) {
     const s = settings(), rows = (Number(s.font_size) || 14) * 1.3 * (Number(s.terminal_line_height) || 1);
     const padY = Array.isArray(s.terminal_padding) ? Number(s.terminal_padding[1]) || 0 : 12;
-    const want = show && this.panelH ? Math.max(0, Math.round(this.panelH + 12 - num("chatCoverRows", 5, 0, 20) * rows - padY)) : null;
+    const want = show && this.panelH ? Math.max(0, Math.round(this.panelH + 12 - this.coverRows() * rows - padY)) : null;
     if (want === this.pad || (want != null && this.pad != null && Math.abs(want - this.pad) < 3)) return;
     if (want == null) run("layout.hide", { id: PAD });
     else { run("layout.resize", { id: PAD, px: want }); if (this.pad == null) run("layout.show", { id: PAD }); }
@@ -218,12 +251,14 @@ export default class Chat extends View {
   // otherwise it waits its turn behind the others, or until the agent is idle.
   queueBox(text, cx) {
     const a = this.agentNow();
-    if (!a || !text.trim()) { this.box.set_value(text.replace(/\n+$/, "")); return; }
+    if (!a || (!text.trim() && !this.images.length)) { this.box.set_value(text.replace(/\n+$/, "")); return; }
     if (this.goesNow(a)) { this.sendBox(text, cx); return; }
-    this.change(a.address, (x) => M.enqueue(x, text, "typed"));
+    this.change(a.address, (x) => M.enqueue(x, this.withImages(text), "typed"));
     this.setDrawers(a.address, { queue: true });
-    this.box.set_value(""); cx.notify();
+    this.box.set_value(""); this.images = []; cx.notify();
   }
+  // The pictures pasted or dropped in go as their paths after the text (Claude Code opens them from there).
+  withImages(text) { return (text.trim() + imageLines(this.images)).trim(); }
   // Which drawers are open, per agent, for this run only (not saved): switching agents shows each as you left it.
   // An agent not opened yet starts with them closed, Queue open when messages wait.
   drawersOf(address, rec) {
@@ -235,9 +270,10 @@ export default class Chat extends View {
   goesNow(a) { return !this.record(a.address).queue.length && M.calm(a.status) && !this.sending[a.address]; }
   sendBox(text, cx) {
     const a = this.agentNow();
-    if (!a || !text.trim()) return;
-    this.box.set_value("");
-    cx.spawn(async (cx) => { if (!(await this.sendNow(a.address, text.trim(), "typed", null, cx))) this.box.set_value(text); });
+    if (!a || (!text.trim() && !this.images.length)) return;
+    const images = this.images, full = this.withImages(text);
+    this.box.set_value(""); this.images = [];
+    cx.spawn(async (cx) => { if (!(await this.sendNow(a.address, full, "typed", null, cx))) { this.box.set_value(text); this.images = images; } });
   }
   flash(text, error, cx) {
     this.note = { text, error, until: Date.now() + 5000 };
@@ -410,6 +446,7 @@ export default class Chat extends View {
     // The float would take a press anywhere on it as a drag: every press stays here, so the box can be clicked into.
     return v_flex().id("root").w(this.width()).text_color(t.foreground)
       .on_mouse_down("left", stop)
+      .on_drop((e, cx) => cx.spawn(async (cx) => { const list = await addPaths(e.paths ?? []); this.images.push(...list.map((x) => ({ ...x, path: `${appHome()}/${x.rel}` }))); cx.notify(); }))
       .on_size_change((size, cx) => { const h = size.height / (settings().zoom || 1); if (Math.abs(h - this.panelH) > 2) { this.panelH = h; cx.notify(); } })
       .on_modifiers_changed((e, _cx) => { this.mods = e.modifiers ?? {}; })
       .on_key_down((e, cx) => {
@@ -434,6 +471,9 @@ export default class Chat extends View {
       // Pinned presets, the box, placeholders and the send buttons.
       .child(v_flex().px(10).pb(10).gap(6)
         .when(pinned.length > 0, (el) => el.child(h_flex().gap(6).items_center().children(pinned)))
+        .when(this.images.length > 0 || Boolean(this.pasting), (el) => el.child(h_flex().gap(8).items_center()
+          .child(attachRow(this.images, t, "chat-img", { onRemove: (x, cx) => { this.images = this.images.filter((y) => y.id !== x.id); cx.notify(); } }))
+          .when(Boolean(this.pasting), (e) => e.child(div().text_size(fs(11)).text_color(t.muted).child("Pasting the picture…")))))
         .child(div().id("box").w_full().rounded(6).border_1().border_color(this.boxFocused ? t.accent : (t.input ?? t.border)).cursor_text()
           .on_click((_e, cx) => { this.box.focus(); cx.notify(); }).bg(t.surface ?? t.background).px(8).py(6)
           .child(Textarea.new(this.box).w_full().text_size(fs(12.5)).font_family(mono).text_color(t.foreground)))
