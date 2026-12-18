@@ -9,11 +9,14 @@ be committed here. For what the layout does, see the [guide](docs/GUIDE.md).
 git config core.hooksPath .githooks   # once: turns on the leak check
 # edit files here
 scripts/install.sh                    # copy into Herdr App and check every mod
+scripts/test.sh                       # the tests in tests/ (node)
 ```
 
 - `scripts/install.sh [--switch]` installs the layout, the mods, the keys, the `ks-task` command and its
   skill. It fails if any mod has an error.
 - `herdr-app check mods/<name>` loads one mod and reports what is wrong.
+- `scripts/test.sh` runs `tests/*.test.mjs` with node: the rules a mod keeps apart from Herdr (`mods/ks-chat/model.js`
+  so far). Keep such rules in a file without a `herdr` import so they can be tested.
 - `scripts/pull.sh` goes the other way: after editing live in `~/.config/herdr-app`, it copies the layout,
   the mods and the keys back here. Read `git diff` before committing.
 - A mod that does not pick up a change: switch layouts and back.
@@ -28,7 +31,8 @@ scripts/install.sh                    # copy into Herdr App and check every mod
 | `mods/ks-*/` | One folder per mod: `main.js`, `mod.json`, its icons and scripts |
 | `shared/` | Code several mods use. `install.sh` copies it into each mod's `lib/`, which git ignores. Edit `shared/`, never `lib/` |
 | `bin/ks-task`, `skills/ks-tasks/` | The task board's command and the skill that teaches agents to use it |
-| `scripts/` | `install.sh`, `pull.sh`, `check-leaks.sh` |
+| `scripts/` | `install.sh`, `pull.sh`, `check-leaks.sh`, `check-panels.sh`, `test.sh` |
+| `tests/` | Node tests of the parts that don't need Herdr |
 | `docs/GUIDE.md` | The user guide |
 
 ## The mods
@@ -52,17 +56,20 @@ scripts/install.sh                    # copy into Herdr App and check every mod
 | `ks-keys` | Key modes and their editor (self-contained: no `lib/`) |
 | `ks-zen`, `ks-resize` | Zen and focus mode, resizing of floating windows |
 | `ks-settings` | The settings panel |
+| `ks-chat` | The chat panel over the agent's input box: queue, history, presets (`model.js`: the queue's rules) |
+| `ks-orch` | The experimental orchestrator, in its own `ks-orch` layout |
 
 In `shared/`: `prefs.js` (settings and their defaults), `branch.js` and `diff.js` (git), `github.js` and
 `ci.js` (`gh`), `cache.js`, `comments.js`, `highlight.js`, `sessions.js`, `closing.js`, `focus.js`,
-`windows.js` and `panelwin.js` (floating windows), `panelkeys.js`, `arrange.js`, `attach.js`, `spacenames.js`.
+`windows.js` and `panelwin.js` (floating windows), `panelkeys.js`, `arrange.js`, `attach.js`, `spacenames.js`,
+`chatpresets.js` (the chat panel's presets, also edited in settings).
 
 ## Where Herdr keeps things
 
 | What | Where |
 |---|---|
 | Layout, mods, keys | `~/.config/herdr-app/` (`layouts/ks.json`, `mods/ks-*/`, `keys.json` section `layout:ks`) |
-| Settings, pending comments, session records | `~/.config/herdr-app/shared.json` |
+| Settings, pending comments, session records, chat queues and history | `~/.config/herdr-app/shared.json` |
 | Notes, tasks, attachments, the GitHub cache | `~/.config/herdr-app/data/` |
 | Panel sizes, hidden columns | `~/.config/herdr-app/layouts/.state/` |
 
@@ -80,4 +87,5 @@ None of the last three belongs in this repo.
 ## Releases
 
 A release is a tag `vX.Y.Z` with a GitHub release, and the same number in `layouts/ks.json` (`"version"`).
-The logo menu's update check reads this repo's releases.
+The logo menu's update check reads this repo's releases. Before tagging, `scripts/install.sh` and
+`scripts/test.sh` pass.

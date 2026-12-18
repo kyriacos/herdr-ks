@@ -68,6 +68,7 @@ which is the person's call to make.
   `shared/*.js` into the mod's `lib/`) before `herdr-app check`.
 - `scripts/install.sh` installs into `~/.config/herdr-app`; `herdr-app check <mod folder>` loads one mod and
   reports errors. Run it on every mod you touch.
+- `scripts/test.sh` runs the node tests in `tests/`; run it when you touch a file they cover.
 - New settings go in `shared/prefs.js` (`DEFAULTS`) with a control in `mods/ks-settings/main.js`. No
   hard-coded personal folders: a default that fits anyone, and a setting.
 - A release is a tag `vX.Y.Z` with a GitHub release, and the same number in `layouts/ks.json` (`"version"`).
