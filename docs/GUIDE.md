@@ -187,6 +187,50 @@ twice; it stops everything under that command). MCP servers fold into one line (
 5 s while expanded, every 15 s otherwise. `ks-agents.procs` toggles the focused agent's list (bind it in the key
 modes editor).
 
+## Chat panel
+
+A panel for writing to the agent of the shown tab, laid over the bottom of the terminals where the agent's own
+input box is. Open it with `cmd-shift-i`, the Chat button at the bottom right of the terminals, Chat in an agent pane's header, or Chat in the status bar; Esc or ⌄
+closes it and the agent's own input box is back. It shows only while the shown tab has an agent. While it is
+open, the terminals end above it, so it covers the agent's input box and not its output. It follows the box as it
+grows: the lines Claude Code lists under it while subagents or shells run are covered too.
+
+- **Writing**: Enter (or Queue) queues the message; an idle agent with nothing queued gets it at once, unless
+  its Send queue when idle is off (then it always waits for Send next or →).
+  `cmd-enter` (or Send now) sends it at once, past anything queued. `shift-enter` starts a new line. A pinned
+  preset queues on a click, and sends at once on `cmd`-click.
+- **Pictures**: `cmd-v` with a picture on the clipboard, or files dropped on the panel, attach it (a thumbnail
+  above the box, × removes it). A queued message keeps its pictures as thumbnails (click opens, × takes one off
+  that message), and ✎ puts the text and the pictures back in the box. They go as their paths when the message is
+  sent, which the agent opens.
+- **Drawers**: History, Queue and Presets open and close per agent, so switching agents shows each as you left
+  it. That's kept only while Herdr runs. Queue shows only while messages wait: it closes when the queue empties,
+  so the panel shrinks back, and opens when you queue one.
+- **Queue**: each agent has its own. When the agent goes idle, the first message goes; the next waits until the
+  agent has worked on it and gone idle again. An agent that needs you (a permission prompt) holds its queue, so a
+  queued message never lands as the answer. Switch it off with Send queue when idle (per agent), or send one by
+  hand: Send next, or → on a message. ↑ ↓ reorder, ✎ takes a message back into the box, × drops it. The queue
+  keeps going while the panel is closed.
+- **History**: what you sent each agent from here, newest first (the last 200). Click one to put it back in the
+  box; ↻ queues it again.
+- **Presets**: messages you send often. ★ pins one above the box (two at most); click a pinned one to queue it,
+  `cmd`-click to send it now. + From box saves what's in the box as a new preset.
+- **Placeholders**, filled when the message is sent (not when it's queued): `{branch}`, `{repo}`, `{pr}` (the
+  branch's open PR, from `gh`), `{ticket}` (an issue id in the branch name, such as `WEB-42`) and `{cwd}`. The line
+  under the box shows the message as it will go. A queued message whose placeholder has no value stops the queue
+  and says which; it is tried again every 30 s.
+- **From a script or an agent**: `herdr-app do 'ks-chat.queue:<text>'` queues for the shown tab's agent,
+  `'ks-chat.queue:@t7 <text>'` for terminal `t7`; `ks-chat.send:` sends at once.
+
+**Settings › Chat panel** (⚙ on the panel's bar, or `cmd-shift-,`): the text size (buttons and rows grow with it), the message box's
+height, the drawers' height, how many terminal rows the open panel covers (Auto finds the agent's input box; or a
+fixed number), whether a new agent's queue sends by itself, the Chat button at the bottom right, and how much history is
+kept. Presets are edited there too: add, edit (name, text, placeholders), reorder, pin (★, two at most), delete,
+or reset to the defaults.
+
+Queues, history and presets are kept in Herdr's shared state (`ks-chat`), per agent; an agent's record goes when
+its terminal is closed for good.
+
 ## Notes
 
 A scratchpad in the side panel: **Notes** in the tab bar, or `cmd-shift-j`. **⤢** (or `z`) opens them in a window of
@@ -621,6 +665,7 @@ Only while the `ks` layout shows.
 | `cmd-shift-m` | Show or hide My PRs |
 | `cmd-shift-j` | Notes panel |
 | `cmd-shift-k` | Tasks panel |
+| `cmd-shift-i` | Chat panel: open or close |
 | `cmd-w` / `cmd-shift-w` | Close the focused pane (its tab too when it's the last pane, and the space when it's the last tab) / close the tab (asks, with undo) |
 | `cmd-shift-t` | Undo the last close |
 | `ctrl-;` | Service mode (configurable) |

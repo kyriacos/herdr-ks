@@ -212,6 +212,15 @@ export default class Pane extends View {
         .child("⤢ Zoomed").when(p.zoomed && hiddenPanes > 0, (e) => e.child(div().child(`· ${hiddenPanes} hidden`)))))
       // ks: Claude ran here before this terminal was lost (a reboot): resume that session (lib/sessions.js).
       .when(Boolean(lost), (el) => el.child(this.resumePill(t, p, lost)))
+      // ks-chat: on an agent's pane, opens or closes the chat panel for it, with how many messages wait.
+      .when(Boolean(st) && Boolean(p.terminal), (el) => {
+        const queued = shared("ks-chat")?.agents?.[p.terminal]?.queue?.length ?? 0, open = shared("ks-chat.open") === true && p.focused;
+        return el.child(h_flex().id(`ph-chat-${pane}`).flex_none().h(18).px(6).gap(5).items_center().rounded(5).text_size(10.5).cursor_pointer()
+          .border_1().border_color(open ? alpha(t.accent, "88") : t.border).text_color(open ? t.accent : t.muted)
+          .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip(open ? "Close the chat panel (⌘⇧I)" : "Chat with this agent: history, queue, presets (⌘⇧I)")
+          .on_click((_e, cx) => { cx.stop_propagation(); if (!p.focused) run("pane.focus", { pane }); setShared("ks-chat.open", !open); })
+          .child("Chat").when(queued > 0, (e) => e.child(div().text_color(t.accent).child(`${queued} queued`))));
+      })
       .when(st === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
       .when(st === "blocked", el => el.child(div().flex_none().px(6).h(18).flex().items_center().rounded(5).bg(alpha(t.blocked, "26")).text_size(10.5).font_semibold().text_color(t.blocked).child("Needs you")))
       .when(st === "done", el => el.child(div().size(7).flex_none().rounded(4).bg(t.done)))

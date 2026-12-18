@@ -145,34 +145,66 @@
           "gap": 8,
           "children": [
             {
-              "id": "main",
-              "type": "block",
+              "id": "work-main",
+              "type": "column",
+              "resizable": false,
               "min": 320,
-              "content": {
-                "tab": "active",
-                "pane": {
-                  "gap": 8,
-                  "radius": 10,
-                  "background": "background",
-                  "lone": true,
-                  "border": {
-                    "width": 1,
-                    "color": "border"
+              "children": [
+                {
+                  "id": "main",
+                  "type": "block",
+                  "min": 320,
+                  "content": {
+                    "tab": "active",
+                    "pane": {
+                      "gap": 8,
+                      "radius": 10,
+                      "background": "background",
+                      "lone": true,
+                      "border": {
+                        "width": 1,
+                        "color": "border"
+                      },
+                      "focus": {
+                        "width": 1,
+                        "color": "accent"
+                      },
+                      "header": {
+                        "content": {
+                          "mod": "ks-pane"
+                        },
+                        "height": 30,
+                        "position": "top",
+                        "reveal": "always"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "chat-pad",
+                  "type": "block",
+                  "hidden": true,
+                  "size": {
+                    "px": 120
                   },
-                  "focus": {
-                    "width": 1,
-                    "color": "accent"
-                  },
-                  "header": {
-                    "content": {
-                      "mod": "ks-pane"
-                    },
-                    "height": 30,
-                    "position": "top",
-                    "reveal": "always"
+                  "content": {
+                    "mod": "ks-chat",
+                    "props": {
+                      "pad": true
+                    }
                   }
                 }
-              }
+              ],
+              "floating": [
+                {
+                  "id": "ks-chat",
+                  "content": {
+                    "mod": "ks-chat"
+                  },
+                  "edge": "bottom",
+                  "align": "end"
+                }
+              ]
             },
             {
               "id": "panel",
