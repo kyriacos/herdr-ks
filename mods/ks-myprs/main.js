@@ -230,7 +230,8 @@ export default class MyPrs extends View {
       .when(Boolean(tint), (e) => e.bg(alpha(tint, "14"))).when(on, (e) => e.bg(t.selected ?? t.hover))
       .hover((st) => st.bg(tint ? alpha(tint, "26") : t.hover)).on_click(() => this.openCard(pr))
       .child(div().min_w(0).truncate().text_size(SB.title).font_medium().text_color(pr.isDraft ? t.muted : t.foreground).child(pr.title))
-      .child(h_flex().gap(6).items_center().text_size(SB.detail).text_color(t.dim)
+      // repo#number: the title's size in the theme's muted ink (lighter on dark themes, darker on light), so it reads.
+      .child(h_flex().gap(6).items_center().text_size(SB.title).text_color(t.muted)
         .child(div().flex_1().min_w(0).truncate().child(`${repo}#${pr.number}`))
         .child(div().flex_none().child(since(pr.updatedAt))))
       .child(h_flex().gap(4).items_center().overflow_hidden()

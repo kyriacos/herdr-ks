@@ -43,6 +43,13 @@ two repos (a backend and a frontend) at once, with you reviewing their work and 
 
 The interface font is whatever you pick in Herdr's Settings (the layout sets none); JetBrains Mono matches the diffs.
 
+### Going back
+
+`ctrl--` goes back to where you were before, like a browser's back button: the space, tab and pane you were on,
+whichever way you left it (a key, a click, a notification). Press it again to go one further back; `ctrl-shift--`
+goes forward again. Places you only passed through for under a second (say, three `cmd-alt-]` in a row) are not
+kept, and places that have closed are skipped. The history lasts while the window is open.
+
 ## Spaces, worktrees and new worktrees
 
 - **Space names** say what its agents work on: their Linear issue, `ENG-123 · Search filters` (from their
@@ -666,6 +673,7 @@ Only while the `ks` layout shows.
 | `cmd-shift-j` | Notes panel |
 | `cmd-shift-k` | Tasks panel |
 | `cmd-shift-i` | Chat panel: open or close |
+| `ctrl--` / `ctrl-shift--` | Back to the space, tab and pane you were on before / forward again ([more](#going-back)) |
 | `cmd-w` / `cmd-shift-w` | Close the focused pane (its tab too when it's the last pane, and the space when it's the last tab) / close the tab (asks, with undo) |
 | `cmd-shift-t` | Undo the last close |
 | `ctrl-;` | Service mode (configurable) |

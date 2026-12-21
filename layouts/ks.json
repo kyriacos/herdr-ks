@@ -203,6 +203,14 @@
                   },
                   "edge": "bottom",
                   "align": "end"
+                },
+                {
+                  "id": "ks-back",
+                  "content": {
+                    "mod": "ks-back"
+                  },
+                  "edge": "top",
+                  "align": "start"
                 }
               ]
             },
