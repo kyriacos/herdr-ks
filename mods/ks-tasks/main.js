@@ -86,6 +86,9 @@ async function writeAll(d) {
 // The changes, as functions of the data (applied to the view's copy at once, then to the file's).
 const find = (d, id) => d.tasks.find((x) => x.id === id);
 const doneCol = (d) => d.columns[d.columns.length - 1]?.id;
+// A column draws this many cards, then a "Show more" button: drawing every card of a long Done column at once
+// runs past the script's time for one render, and Herdr shows "This view could not be re-rendered" instead.
+const SHOW = 30;
 const inCol = (d, col) => d.tasks.filter((x) => x.column === col).sort((a, b) => a.order - b.order);
 // An order between the task before `before` and `before` (end of the list when null).
 function orderAt(list, before, skip) {
@@ -670,7 +673,7 @@ export default class Tasks extends View {
   }
 
   // A list that takes drops (today, backlog, a column): an accent end line while a card would land at its end.
-  dropList(where, list, t, at) {
+  dropList(where, list, t, at, more = null) {
     const endLine = this.over?.where === where && this.over.before === null && this.drag?.moved;
     const target = this.drag?.moved && this.over?.where === where;
     return v_flex().gap(6).rounded(8).when(where.startsWith("@"), (e) => e.p(target ? 4 : 0).when(Boolean(target), (e) => e.bg(alpha(t.accent, "0d"))))
@@ -681,7 +684,16 @@ export default class Tasks extends View {
         return this.adding === where && this.addAfter === x.id ? [c, this.addBox(where, t, true)] : [c];
       }))
       .when(Boolean(endLine), (e) => e.child(this.slot(t)))
+      .when(Boolean(more), (e) => e.child(more))
       .child(this.addBox(where, t));
+  }
+
+  moreButton(col, hidden, t) {
+    return div().id(`more-${col}`).flex_none().h(28).px(8).flex().items_center().justify_center().rounded(6).text_size(11.5).text_color(t.muted)
+      .border_1().border_color(t.border).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+      .on_click((_e, cx) => { cx.stop_propagation(); (this.colLimit ??= {})[col] = (this.colLimit[col] ?? SHOW) + SHOW; cx.notify(); })
+      .child(`Show ${Math.min(SHOW, hidden)} more (${hidden} not shown)`);
   }
 
   renderToday(t, focused) {
@@ -704,6 +716,8 @@ export default class Tasks extends View {
 
   column(c, i, t, focused, W) {
     const list = this.colTasks(c.id), on = focused && this.cur.col === i, renaming = this.renaming === c.id;
+    // The first cards only (SHOW); moving down with j past them brings the next ones in.
+    const limit = Math.max(this.colLimit?.[c.id] ?? SHOW, on ? this.cur.row + 1 : 0), shown = list.slice(0, limit), hidden = list.length - shown.length;
     const small = (id, label, act, tone = t.muted, tip = null) => div().id(id).flex_none().px(5).rounded(4).text_size(11).text_color(tone).cursor_pointer()
       .hover((s) => s.bg(t.hover).text_color(t.foreground)).when(Boolean(tip), (e) => e.tooltip(tip)).on_click((_e, cx) => { cx.stop_propagation(); act(cx); }).child(label);
     const deleting = this.confirmDelete === c.id;
@@ -731,7 +745,7 @@ export default class Tasks extends View {
           }, t.ansi1)))))
       .child(div().flex_1().min_h(0).relative()
         .child(v_flex().id(`colbody-${c.id}`).absolute().inset_0().overflow_y_scroll().p(8)
-          .child(this.dropList(c.id, list, t, on ? this.cur.row : -1))));
+          .child(this.dropList(c.id, shown, t, on ? this.cur.row : -1, hidden > 0 ? this.moreButton(c.id, hidden, t) : null))));
   }
 
   // Column widths: drag the strip between two columns (double-click it for the default width). A dragged column
