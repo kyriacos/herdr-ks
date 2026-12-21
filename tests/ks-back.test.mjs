@@ -1,4 +1,4 @@
-// ks-back's history (mods/ks-back/history.js): what back and forward go to. Run with scripts/test.sh.
+// ks-back's history (mods/ks-back/history.js): where ⌃- goes. Run with scripts/test.sh.
 import assert from "node:assert/strict";
 import * as H from "../mods/ks-back/history.js";
 
@@ -12,25 +12,27 @@ const visit = (tabs, stay = 2000) => {
   for (const x of tabs) { h = H.moved(h, P(x), t); t += stay; }
   return { h, t };
 };
+// Press ⌃- and let the jump land.
+const press = (h, t, alive = all) => {
+  const r = H.toggle(h, alive, t);
+  return { h: r.place ? H.moved(r.h, r.place, t + 100) : r.h, place: r.place };
+};
 
-test("back goes to the place before, and again goes back the one more", () => {
+test("it switches between the last two places, both ways", () => {
   let { h, t } = visit(["a", "b", "c"]);
-  let r = H.jump(h, -1, all, t);
+  let r = press(h, t);
   assert.equal(r.place.tab, "b");
-  h = H.moved(r.h, r.place, t + 100); // the jump lands
-  r = H.jump(h, -1, all, t + 3000);
-  assert.equal(r.place.tab, "a");
+  r = press(r.h, t + 2000);
+  assert.equal(r.place.tab, "c");
+  r = press(r.h, t + 4000);
+  assert.equal(r.place.tab, "b");
 });
 
-test("forward undoes back; a move of your own clears forward", () => {
+test("after a move of your own, it goes to where you just left", () => {
   let { h, t } = visit(["a", "b"]);
-  let r = H.jump(h, -1, all, t);
-  h = H.moved(r.h, r.place, t + 50);
-  r = H.jump(h, 1, all, t + 2000);
-  assert.equal(r.place.tab, "b");
-  h = H.moved(r.h, r.place, t + 2050);
-  h = H.moved(h, P("z"), t + 5000);
-  assert.equal(H.jump(h, 1, all, t + 9000).place, null);
+  let r = press(h, t); // at a
+  h = H.moved(r.h, P("z"), t + 3000); // a for 3 s, then z
+  assert.equal(press(h, t + 6000).place.tab, "a");
 });
 
 test("places you only passed through are not kept", () => {
@@ -42,16 +44,16 @@ test("places you only passed through are not kept", () => {
   assert.deepEqual(h.back.map((p) => p.tab), ["a"]);
 });
 
-test("closed places are skipped and dropped", () => {
+test("a closed place is skipped for the one before it", () => {
   const { h, t } = visit(["a", "b", "c"]);
-  const r = H.jump(h, -1, (p) => p.tab !== "b", t);
+  const r = H.toggle(h, (p) => p.tab !== "b", t);
   assert.equal(r.place.tab, "a");
-  assert.deepEqual(r.h.back, []);
+  assert.deepEqual(r.h.back.map((p) => p.tab), ["c"]);
 });
 
 test("nowhere to go changes nothing visible", () => {
   const h = H.moved(H.start(), P("a"), 0);
-  const r = H.jump(h, -1, all, 10);
+  const r = H.toggle(h, all, 10);
   assert.equal(r.place, null);
   assert.equal(r.h.cur.tab, "a");
 });

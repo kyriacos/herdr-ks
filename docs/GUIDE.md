@@ -45,10 +45,10 @@ The interface font is whatever you pick in Herdr's Settings (the layout sets non
 
 ### Going back
 
-`ctrl--` goes back to where you were before, like a browser's back button: the space, tab and pane you were on,
-whichever way you left it (a key, a click, a notification). Press it again to go one further back; `ctrl-shift--`
-goes forward again. Places you only passed through for under a second (say, three `cmd-alt-]` in a row) are not
-kept, and places that have closed are skipped. The history lasts while the window is open.
+`ctrl--` switches to where you were before, like vim's `ctrl-^` or `cmd-tab`: the space, tab and pane you were on,
+whichever way you left it (a key, a click, a notification). Press it again to come back, so it flips between your
+last two places. Places you only passed through for under a second (say, three `cmd-alt-]` in a row) are not
+kept, and places that have closed are skipped for the one before. The history lasts while the window is open.
 
 ## Spaces, worktrees and new worktrees
 
@@ -673,7 +673,7 @@ Only while the `ks` layout shows.
 | `cmd-shift-j` | Notes panel |
 | `cmd-shift-k` | Tasks panel |
 | `cmd-shift-i` | Chat panel: open or close |
-| `ctrl--` / `ctrl-shift--` | Back to the space, tab and pane you were on before / forward again ([more](#going-back)) |
+| `ctrl--` | Switch to the space, tab and pane you were on before; again to come back ([more](#going-back)) |
 | `cmd-w` / `cmd-shift-w` | Close the focused pane (its tab too when it's the last pane, and the space when it's the last tab) / close the tab (asks, with undo) |
 | `cmd-shift-t` | Undo the last close |
 | `ctrl-;` | Service mode (configurable) |

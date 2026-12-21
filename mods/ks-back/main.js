@@ -1,5 +1,5 @@
-// ks-back: go back to where you were, like a browser's back button. It remembers the spaces, tabs and
-// panes you visit (history.js); ks-back.back (⌃-) shows the one before, ks-back.forward (⌃⇧-) undoes it.
+// ks-back: switch to where you were before, like vim's ctrl-^ or cmd-tab. It remembers the spaces, tabs
+// and panes you visit (history.js); ks-back.back (⌃-) shows the one before, and again comes back.
 // It lives as a floating block that draws nothing, so it runs whenever the ks layout is shown.
 import { View, div } from "gpui-kit";
 import { focused, spaces, nextCommand, run, checking } from "herdr";
@@ -22,17 +22,16 @@ export default class Back extends View {
     cx.spawn(async (cx) => {
       for (;;) {
         const c = await nextCommand();
-        if (c === "back") this.go(-1, cx);
-        else if (c === "forward") this.go(1, cx);
+        if (c === "back") this.go(cx);
       }
     });
   }
 
   watch() { this.h = H.moved(this.h, placeNow(), Date.now()); }
 
-  go(dir, cx) {
+  go(cx) {
     this.watch();
-    const { h, place } = H.jump(this.h, dir, alive, Date.now());
+    const { h, place } = H.toggle(this.h, alive, Date.now());
     this.h = h;
     if (!place) return;
     // Layout commands run once the current render is done.
