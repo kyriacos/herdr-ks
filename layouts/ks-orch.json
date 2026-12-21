@@ -1,22 +1,60 @@
 {
   "id": "root",
-  "type": "column",
+  "type": "row",
   "title": "ks orchestrator (experimental)",
   "titlebar": "none",
-  "traffic_lights": [12, 11],
+  "traffic_lights": [12, 16],
   "background": "canvas",
+  "divider": { "width": 1, "color": "border" },
   "children": [
     {
-      "id": "orch-strip",
-      "type": "block",
-      "size": { "px": 34 },
-      "window_drag": true,
-      "content": { "mod": "ks-orch", "props": { "strip": true } }
+      "id": "orch-sidebar",
+      "type": "column",
+      "size": { "px": 220 },
+      "min": 44,
+      "max": 420,
+      "background": "chrome",
+      "children": [
+        {
+          "id": "orch-strip",
+          "type": "block",
+          "size": { "px": 42 },
+          "window_drag": true,
+          "content": { "mod": "ks-orch", "props": { "strip": true } }
+        },
+        {
+          "id": "orch-spaces",
+          "type": "block",
+          "content": { "mod": "ks-spaces" }
+        }
+      ]
     },
     {
-      "id": "orch",
-      "type": "block",
-      "content": { "mod": "ks-orch" }
+      "id": "orch-work",
+      "type": "column",
+      "resizable": false,
+      "children": [
+        {
+          "id": "orch-tabs",
+          "type": "block",
+          "size": { "px": 42 },
+          "window_drag": true,
+          "content": { "mod": "ks-tabs" }
+        },
+        {
+          "id": "orch",
+          "type": "block",
+          "content": { "mod": "ks-orch" }
+        }
+      ]
+    }
+  ],
+  "floating": [
+    {
+      "id": "ks-keys",
+      "content": { "mod": "ks-keys" },
+      "edge": "bottom",
+      "align": "center"
     }
   ]
 }

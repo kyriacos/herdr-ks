@@ -89,7 +89,7 @@ deploy, and lets agents draw charts, diffs and plans beside the session. Separat
 - [Guide](docs/GUIDE.md): every feature, and troubleshooting.
 - [Contributing](CONTRIBUTING.md): how the repo is built and how to change it.
 - [AGENTS.md](AGENTS.md): rules for agents working here, and what must never be committed.
-- [ks-orch](docs/GUIDE.md#ks-orch-experimental): an experimental layout with one lead agent and everything it started, as a tree or a map.
+- [ks-orch](docs/GUIDE.md#ks-orch-experimental): an experimental layout with one lead agent and everything it started (Claude Code subagents included), as a tree or a map.
 
 ## Thanks
 

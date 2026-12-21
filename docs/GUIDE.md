@@ -597,13 +597,20 @@ herdr-app do layout.switch '{"name":"ks-orch"}'
 herdr-app do layout.switch '{"name":"ks"}'
 ```
 
-`scripts/install.sh` installs the `ks-orch` mod with the others but only the `ks` layout; copy the layout once
-by hand: `cp layouts/ks-orch.json ~/.config/herdr-app/layouts/`.
+`scripts/install.sh` installs the `ks-orch` mod and layout with the others.
+
+- **Getting around**: the spaces list on the left and the tab bar on top are the same as in `ks`. Switching tab
+  switches the lead.
 
 - **The lead** is the agent of the focused tab. The picker at the top left pins another one instead (kept until
   you choose Follow the focused tab again). Under it: every terminal whose `parent` chain leads to it (agents
   and shells it started with `hc run`), and, under In its tab, the other terminals in the lead's tab (a dev
   server split beside it).
+- **Subagents**: Claude Code runs its own subagents (the Agent tool) inside its process, so they are not
+  terminals. ks-orch finds them on disk (the agent's session under `~/.claude`) every 6 s and shows the 8 most
+  recent under their agent: working while it is still writing, finished, or stopped (not finished, quiet for
+  2 minutes). Click one to read its transcript in the drawer: what it said and the tools it ran. You can watch a
+  subagent but not write to it; messages go to its agent.
 - **Tree** (the default): the chosen agent's latest output on top, the rows below with guides. `j`/`k` move,
   `h`/`l` fold (`h` on a folded or childless row goes to its parent), Enter chooses the row, `/` writes.
 - **Map**: each terminal as a card in a tree, with its status (working, needs you, done, idle) and its latest

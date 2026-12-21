@@ -8,6 +8,7 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, ScrollHandle } from "gpui-base";
 import { agents, terminals, panes, focused, theme, hc, checking, settings, window, props } from "herdr";
+import { run } from "process";
 import { alpha } from "./lib/color.js";
 import * as M from "./model.js";
 
@@ -18,6 +19,16 @@ const ICON = "mods/workspace-chrome";
 // Card sizes for the Map: normal shows the latest line, compact only name and status.
 const CARD = { normal: { w: 224, h: 92, gx: 28, gy: 56 }, compact: { w: 172, h: 54, gx: 20, gy: 40 } };
 const READ_LINES = 60;
+// An agent's Claude Code subagents: its pid's session, then that session's subagents folder, the 8 most recently
+// written. Prints "DIR\t<folder>", then "<mtime>\t<id>\t<meta json>" per subagent (see model.js parseSubs).
+const SUBS_SH = `s="$HOME/.claude/sessions/$1.json"; [ -f "$s" ] || exit 0
+id=$(sed -n 's/.*"sessionId":"\\([^"]*\\)".*/\\1/p' "$s"); cwd=$(sed -n 's/.*"cwd":"\\([^"]*\\)".*/\\1/p' "$s")
+[ -n "$id" ] || exit 0
+d="$HOME/.claude/projects/$(printf %s "$cwd" | tr -c 'A-Za-z0-9' '-')/$id/subagents"
+printf 'DIR\\t%s\\n' "$d"
+cd "$d" 2>/dev/null || exit 0
+ls -t -- *.jsonl 2>/dev/null | head -n 8 | while IFS= read -r f; do b=\${f%.jsonl}; [ -f "$b.meta.json" ] || continue
+printf '%s\\t%s\\t%s\\n' "$(stat -f %m "$f")" "$b" "$(tr -d '\\n' < "$b.meta.json")"; done`;
 
 export default class Orch extends View {
   init(_props, cx) {
@@ -30,6 +41,7 @@ export default class Orch extends View {
     this.to = null; this.peek = null; this.sel = null; this.leadSeen = null;
     this.cam = null; this.pan = null; this.mapSize = null;
     this.out = {};   // address -> { lines, error }
+    this.subs = {};  // agent address -> its Claude Code subagents (model.js parseSubs)
     this.last = {};  // address -> its latest line
     this.note = null; this.sending = false; this.picking = false; this.tickN = 0;
     this.msg = InputState.new({ placeholder: "Tell it what you want (@name picks an agent, Enter sends)" });
@@ -49,7 +61,7 @@ export default class Orch extends View {
   build() {
     const A = agents(), T = terminals(), P = panes();
     const lead = M.pickLead({ agents: A, terminals: T, focused: focused(), saved: this.leadPick });
-    const model = M.buildModel({ lead, agents: A, terminals: T, panes: P });
+    const model = M.buildModel({ lead, agents: A, terminals: T, panes: P, subs: this.subs });
     // A new lead: write to it, show it.
     if (lead !== this.leadSeen) { this.leadSeen = lead; this.to = lead; this.peek = null; this.cam = null; }
     if (!model.agents.some((n) => n.address === this.to)) this.to = lead;
@@ -63,19 +75,51 @@ export default class Orch extends View {
     const model = this.model ?? this.build();
     const addr = this.shown();
     if (addr) this.read(addr, cx, true);
-    if (this.tickN++ % 3 === 0) this.readLast(model, cx);
+    if (this.tickN++ % 3 === 0) { this.readLast(model, cx); this.scanSubs(model, cx); }
   }
 
-  // The drawer's text: the last READ_LINES lines. It follows the end unless you scrolled up.
+  // Each agent's Claude Code subagents, read from disk (they run inside the agent's process, so they're no terminals).
+  scanSubs(model, cx) {
+    if (this.scanning || !model?.lead) return;
+    this.scanning = true;
+    const list = model.agents.map((n) => n.address).slice(0, 12);
+    cx.spawn(async (cx) => {
+      let changed = false;
+      try {
+        for (const a of list) {
+          const g = await hc(["get", a]).catch(() => null);
+          let pid = null;
+          try { pid = JSON.parse(g?.stdout ?? "")?.foreground?.pid ?? null; } catch {}
+          let subs = [];
+          if (pid) {
+            const r = await run("/bin/sh", ["-c", SUBS_SH, "sh", String(pid)]).catch(() => null);
+            const dir = /^DIR\t(.*)$/m.exec(r?.stdout ?? "")?.[1];
+            if (dir) subs = M.parseSubs(r.stdout, dir);
+          }
+          for (const s of subs) if (!this.last[`${a}~${s.id}`]) this.last[`${a}~${s.id}`] = s.type ?? "";
+          if (JSON.stringify(subs) !== JSON.stringify(this.subs[a] ?? [])) { this.subs[a] = subs; changed = true; }
+        }
+      } finally { this.scanning = false; }
+      if (changed) cx.notify();
+    });
+  }
+
+  // The drawer's text: the last READ_LINES lines. It follows the end unless you scrolled up. A subagent's is its
+  // transcript, read from disk.
   read(addr, cx, drawer) {
     if (this.reading) return;
     this.reading = true;
+    const sub = this.model?.nodes.get(addr)?.sub ?? null;
     cx.spawn(async (cx) => {
       try {
-        const r = await hc(["read", addr, "--lines", String(READ_LINES + 20)]);
+        let r;
+        if (sub) {
+          r = await run("tail", ["-n", "200", sub.file]);
+          if (r.code === 0) r = { ...r, stdout: M.transcriptLines(r.stdout, READ_LINES).join("\n") };
+        } else r = await hc(["read", addr, "--lines", String(READ_LINES + 20)]);
         const before = this.out[addr];
         const got = r.code === 0 ? { lines: M.tail(r.stdout, READ_LINES) } : { lines: before?.lines ?? [], error: (r.stderr || r.stdout || "").trim() };
-        if (r.code === 0) this.last[addr] = M.lastLine(r.stdout);
+        if (r.code === 0) this.last[addr] = sub ? (got.lines.at(-1) ?? "") : M.lastLine(r.stdout);
         if (JSON.stringify(got) === JSON.stringify(before)) return;
         const s = this.outScroll, atEnd = !before || s.offset().y + s.viewport_size().height >= s.content_size().height - 4;
         this.out[addr] = got;
@@ -92,7 +136,7 @@ export default class Orch extends View {
   readLast(model, cx) {
     if (this.readingLast || !model?.lead) return;
     this.readingLast = true;
-    const list = [...model.nodes.keys()].slice(0, 30);
+    const list = [...model.nodes.values()].filter((n) => !n.sub).map((n) => n.address).slice(0, 30);
     cx.spawn(async (cx) => {
       let changed = false;
       try {
@@ -198,13 +242,13 @@ export default class Orch extends View {
 
   // ---- Drawing -----------------------------------------------------------------------------------------------------
   colors(t) {
-    return { working: t.working, needs: t.blocked, done: t.done, idle: t.idle ?? t.dim, running: t.ansi4 ?? t.accent, exited: t.dim };
+    return { working: t.working, needs: t.blocked, done: t.done, idle: t.idle ?? t.dim, running: t.ansi4 ?? t.accent, exited: t.dim, finished: t.dim, stopped: t.dim };
   }
 
   glyph(t, n, size = 12) {
     const c = this.colors(t)[n.status];
     if (n.status === "working") return svg(`${ICON}/spinner.svg`).size(size).flex_none().text_color(c).spin(900);
-    const ch = n.agent ? { needs: "◐", done: "✓", idle: "○", exited: "×" }[n.status] ?? "●" : n.kind === "shell" ? "$" : "▸";
+    const ch = n.agent || n.sub ? { needs: "◐", done: "✓", idle: "○", exited: "×", finished: "✓", stopped: "×" }[n.status] ?? "●" : n.kind === "shell" ? "$" : "▸";
     return div().w(size + 2).flex_none().flex().justify_center().text_size(size).font_family(this.mono).text_color(c).child(ch);
   }
 

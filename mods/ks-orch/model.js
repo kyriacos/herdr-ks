@@ -48,8 +48,8 @@ export function statusOf(t, agentStatus, agent) {
   if (s === "working" || s === "done" || s === "idle") return s;
   return agent ? "idle" : "running";
 }
-export const WORD = { working: "working", needs: "needs you", done: "done", idle: "idle", running: "running", exited: "exited" };
-const RANK = { needs: 5, done: 4, working: 3, idle: 2, running: 1, exited: 0 };
+export const WORD = { working: "working", needs: "needs you", done: "done", idle: "idle", running: "running", exited: "exited", finished: "finished", stopped: "stopped" };
+const RANK = { needs: 5, done: 4, working: 3, idle: 2, running: 1, exited: 0, finished: 0, stopped: 0 };
 
 // A title worth showing: not empty, not a path, not just the program's name.
 function telling(title, program) {
@@ -82,7 +82,7 @@ export function pickLead({ agents = [], terminals = [], focused = null, saved = 
 // ---- The tree ----------------------------------------------------------------------------------------------------
 // { lead, nodes: Map(address -> node), agents: [lead + agent nodes, tree order], counts }. A node:
 // { address, name, status, agent, kind ("agent" | "shell" | "program"), program, cwd, where, own, depth, parent, children }.
-export function buildModel({ lead, agents = [], terminals = [], panes = [] }) {
+export function buildModel({ lead, agents = [], terminals = [], panes = [], subs = {} }) {
   const nodes = new Map();
   const empty = { lead: null, nodes, agents: [], counts: {}, own: [] };
   if (!lead) return empty;
@@ -105,6 +105,15 @@ export function buildModel({ lead, agents = [], terminals = [], panes = [] }) {
     };
     nodes.set(addr, n);
     for (const k of kids.get(addr) ?? []) if (!nodes.has(k.address)) n.children.push(make(k.address, depth + 1, addr, own));
+    for (const s of subs[addr] ?? []) n.children.push(subNode(s, depth + 1, addr, own));
+    return n;
+  };
+  const subNode = (s, depth, parent, own) => {
+    const n = {
+      address: `${parent}~${s.id}`, name: s.name, agent: false, own, kind: "subagent", sub: s,
+      status: s.status, program: s.type, cwd: null, where: "", depth, parent, children: [],
+    };
+    nodes.set(n.address, n);
     return n;
   };
   const root = make(lead, 0, null, false);
@@ -150,6 +159,60 @@ export function flatten(model, folded = new Set()) {
     if (!folded.has(c.address)) walk(c, [last ? "" : "line"]);
   });
   return rows;
+}
+
+// ---- Subagents --------------------------------------------------------------------------------------------------
+// Claude Code runs its subagents (the Agent tool) inside its own process, so they are no terminals. It writes them to
+// ~/.claude/projects/<folder>/<session>/subagents/agent-<id>.meta.json and .jsonl; the session comes from
+// ~/.claude/sessions/<pid>.json. The folder is the session's cwd with every other character than letters and digits
+// made a dash.
+export const projectDir = (cwd) => String(cwd ?? "").replace(/[^A-Za-z0-9]/g, "-");
+
+// A subagent still writing within this long counts as working; one that isn't finished and has gone quiet, stopped.
+export const QUIET_MS = 120000;
+
+// The scan prints one line per subagent, newest first: "<mtime s>\t<id>\t<meta json>".
+// [{ id, name, type, status ("working" | "finished" | "stopped"), mtime (ms), file (its .jsonl) }].
+export function parseSubs(text, dir, now = Date.now()) {
+  const out = [];
+  for (const line of String(text ?? "").split("\n")) {
+    const [mt, id, json] = line.split("\t");
+    if (!id || !json) continue;
+    let m;
+    try { m = JSON.parse(json); } catch { continue; }
+    const mtime = Number(mt) * 1000;
+    const status = m.finished ? "finished" : now - mtime < QUIET_MS ? "working" : "stopped";
+    out.push({ id, name: m.description || m.agentType || id, type: m.agentType ?? null, status, mtime, file: `${dir}/${id}.jsonl` });
+  }
+  return out;
+}
+
+const clip = (s, n = 160) => { const t = String(s ?? "").replace(/\s+/g, " ").trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
+// What a tool call was about, in a few words: the first telling field of its input.
+function toolGist(input) {
+  if (!input || typeof input !== "object") return "";
+  for (const k of ["description", "command", "file_path", "pattern", "query", "url", "prompt"]) if (input[k]) return clip(input[k], 100);
+  return "";
+}
+
+// A subagent's transcript (JSON lines, maybe cut at the front) as lines to read: what it said, the tools it ran
+// ("→ Bash: npm test"), and what it was asked ("› …").
+export function transcriptLines(text, n = 60) {
+  const lines = [];
+  for (const raw of String(text ?? "").split("\n")) {
+    let d;
+    try { d = JSON.parse(raw); } catch { continue; }
+    const m = d?.message, c = m?.content;
+    if (typeof c === "string") { if (m.role === "user") lines.push(`› ${clip(c)}`); continue; }
+    if (!Array.isArray(c)) continue;
+    for (const b of c) {
+      if (b?.type === "text" && b.text?.trim()) {
+        const pre = m.role === "user" ? "› " : "";
+        for (const l of b.text.split("\n").map((x) => x.trimEnd()).filter(Boolean).slice(0, 12)) lines.push(pre + clip(l, 200));
+      } else if (b?.type === "tool_use") lines.push(`→ ${b.name}${toolGist(b.input) ? `: ${toolGist(b.input)}` : ""}`);
+    }
+  }
+  return lines.slice(-n);
 }
 
 // ---- The map -----------------------------------------------------------------------------------------------------

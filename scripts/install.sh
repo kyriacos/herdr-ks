@@ -42,6 +42,7 @@ done
 
 mkdir -p "$app/layouts" "$app/mods"
 rsync -a "$src/layouts/$name".* "$app/layouts/"  # skips unchanged files, so Herdr doesn't reload the layout
+rsync -a "$src/layouts/ks-orch.json" "$app/layouts/"  # the experimental orchestrator layout
 
 for d in "$src"/mods/ks-*/; do
   rsync -a --delete --exclude gpui-kit.d.ts --exclude jsconfig.json "$d" "$app/mods/$(basename "$d")/"
