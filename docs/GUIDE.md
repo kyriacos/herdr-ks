@@ -344,7 +344,14 @@ window of its own; drag its corners to resize it (or use the key modes' resize k
   shows "Tasks · N new" with a notification. Tasks you asked it to add land directly. An agent can `start` only an
   accepted task (it moves to Doing, marked with its name), leaves progress `comment`s, and marks it `done`.
   `ks-task --help` lists everything; it works from any terminal too.
-- Stored in `~/.config/herdr-app/data/ks-tasks.json`, attachments in `data/ks-attach/` (neither is in the repo).
+- **Archive.** A task whose space has closed, and that no open space picks up (no open space's folder or worktree
+  holds its folder), goes to the archive once it has been like that for a day. Reopening the space within the day
+  keeps it on the board. Subtasks go with their parent; tasks tied to no space are never archived. Archived tasks
+  are deleted, with their attachments, after 30 days ("Keep archived tasks" in Settings → Tasks: 7, 14, 30 or 90
+  days, or always). `ks-task archived [words]` lists them and `ks-task restore ID` brings one back, with its
+  subtasks, tied to no space so it isn't archived again. The tab bar checks an hour apart, and 2 minutes after start.
+- Stored in `~/.config/herdr-app/data/ks-tasks.json`, the archive in `data/ks-tasks.archive.json`, attachments in
+  `data/ks-attach/` (none of it is in the repo).
 
 ## Dashboard
 
@@ -635,7 +642,7 @@ does. Layout choices are kept in Herdr's shared state and put back after a reins
 |---|---|
 | Layout | Side panel left or right (the sidebar's sections include Dashboard); which side panels get a tab bar button; the sidebar's sections shown or hidden, and their order (↑ ↓); reset to the defaults |
 | Zoom & text | The interface zoom (− / + by 5%, or 90 to 150%) and the terminals' text size as you see it (px), kept apart: zooming here leaves the terminals' text as it is unless **Terminals follow the interface zoom** is on. Writes Herdr's `zoom` and `font_size` (font_size = text size ÷ zoom). Herdr's own zoom keys still zoom both |
-| Tasks | Panel starts on this space or all; how many tasks the sidebar lists; toasts for agents' proposals |
+| Tasks | Panel starts on this space or all; how many tasks the sidebar lists; toasts for agents' proposals; how long archived tasks are kept |
 | Notes | Panel starts on this space or all |
 | Spaces & agents | Name spaces by repo and branch; what each agent works on under its space; the processes chip under agents |
 | Focus mode | On / off, how visible dimmed parts stay |
@@ -710,6 +717,7 @@ time the set of open spaces changes). **Clear everything** starts over.
 |---|---|
 | Layout, mods, keys | `~/.config/herdr-app/` (`layouts/ks.json`, `mods/ks-*`, `keys.json` section `layout:ks`) |
 | Settings, choices, pending comments, session records, pending closes, key modes | Herdr's shared state, `~/.config/herdr-app/shared.json` |
+| Tasks, archived tasks, attachments | `~/.config/herdr-app/data/ks-tasks.json`, `data/ks-tasks.archive.json`, `data/ks-attach/` |
 | GitHub cache | `~/.config/herdr-app/data/ks-cache/` |
 | Dashboard prompts, runs and project notes | `~/.config/herdr-app/data/ks-dashboard/` |
 | This repo | install with `scripts/install.sh [--switch]`, copy back live edits with `scripts/pull.sh` |

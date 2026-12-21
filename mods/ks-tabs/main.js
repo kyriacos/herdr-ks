@@ -8,6 +8,7 @@ import * as closing from "./lib/closing.js";
 import { pref } from "./lib/prefs.js";
 import { arrange } from "./lib/arrange.js";
 import { prune } from "./lib/cache.js";
+import { tidyTasks } from "./archive.js";
 import { menuView, shortcut, PAD, ROW, LINE, HEAD } from "./menu.js";
 import { dimmed } from "./lib/focus.js";
 import { alpha } from "./lib/color.js";
@@ -99,6 +100,8 @@ export default class Tabs extends View {
     // ks: the GitHub cache drops what hasn't been refreshed in `cacheDays` days (settings), now and every 6 h.
     const tidy = () => prune(pref("cacheDays") ?? 7);
     cx.timer.after(20000, tidy); cx.timer.every(6 * 3600000, tidy);
+    // ks: tasks whose space is gone for good go to the archive, and old archived ones are deleted (./archive.js).
+    cx.timer.after(120000, () => tidyTasks()); cx.timer.every(3600000, () => tidyTasks());
     cx.timer.every(30000, (cx) => this.tasksChanged(cx, false));
     // ks: close for real what has waited 30 s (lib/closing.js); redraw the Undo chip's countdown meanwhile.
     closing.finish();

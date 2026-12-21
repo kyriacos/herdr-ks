@@ -22,6 +22,7 @@ export const DEFAULTS = {
   spaceTaskLine: true, // under each space, what its agent works on
   worktreeRoot: "~/code/worktrees", // new worktrees go to <this>/<repo>/<branch>
   repoFolders: "~/code", // where your clones live, comma-separated; looked through two levels deep
+  archiveDays: 30,     // Tasks: archived tasks (their space gone for good) are deleted after this many days (0: never)
   cacheDays: 7,        // the GitHub cache drops entries not refreshed for this many days (0: never)
   zoomTerminals: false, // ks-settings' zoom also scales the terminals' text (off: it keeps it as it is)
   linearWorkspace: "", // Linear issue ids open at linear.app/<this>/issue/<id> ("" : learned from the last Linear link)
