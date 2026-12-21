@@ -21,7 +21,6 @@
     "cmd-shift-k": "ks-tabs.panel:tasks",
     "cmd-alt-shift-enter": "ks-zen.zoom",
     "cmd-shift-i": "ks-chat.toggle",
-    "ctrl--": "ks-back.back",
-    "ctrl-shift--": "ks-back.forward"
+    "ctrl--": "ks-back.back"
   }
 }

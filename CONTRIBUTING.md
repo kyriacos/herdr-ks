@@ -57,7 +57,7 @@ scripts/test.sh                       # the tests in tests/ (node)
 | `ks-zen`, `ks-resize` | Zen and focus mode, resizing of floating windows |
 | `ks-settings` | The settings panel |
 | `ks-chat` | The chat panel over the agent's input box: queue, history, presets (`model.js`: the queue's rules) |
-| `ks-back` | Back and forward through the places you visited (`history.js`); an empty floating block |
+| `ks-back` | `ctrl--` switches to the place you were before (`history.js`); an empty floating block |
 | `ks-orch` | The experimental orchestrator, in its own `ks-orch` layout |
 
 In `shared/`: `prefs.js` (settings and their defaults), `branch.js` and `diff.js` (git), `github.js` and
