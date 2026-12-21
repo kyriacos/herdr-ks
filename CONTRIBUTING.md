@@ -15,8 +15,8 @@ scripts/test.sh                       # the tests in tests/ (node)
 - `scripts/install.sh [--switch]` installs the layout, the mods, the keys, the `ks-task` command and its
   skill. It fails if any mod has an error.
 - `herdr-app check mods/<name>` loads one mod and reports what is wrong.
-- `scripts/test.sh` runs `tests/*.test.mjs` with node: the rules a mod keeps apart from Herdr (`mods/ks-chat/model.js`
-  so far). Keep such rules in a file without a `herdr` import so they can be tested.
+- `scripts/test.sh` runs `tests/*.test.mjs` with node: the rules a mod keeps apart from Herdr (`mods/ks-chat/model.js`,
+  `mods/ks-back/history.js`). Keep such rules in a file without a `herdr` import so they can be tested.
 - `scripts/pull.sh` goes the other way: after editing live in `~/.config/herdr-app`, it copies the layout,
   the mods and the keys back here. Read `git diff` before committing.
 - A mod that does not pick up a change: switch layouts and back.
@@ -57,6 +57,7 @@ scripts/test.sh                       # the tests in tests/ (node)
 | `ks-zen`, `ks-resize` | Zen and focus mode, resizing of floating windows |
 | `ks-settings` | The settings panel |
 | `ks-chat` | The chat panel over the agent's input box: queue, history, presets (`model.js`: the queue's rules) |
+| `ks-back` | Back and forward through the places you visited (`history.js`); an empty floating block |
 | `ks-orch` | The experimental orchestrator, in its own `ks-orch` layout |
 
 In `shared/`: `prefs.js` (settings and their defaults), `branch.js` and `diff.js` (git), `github.js` and

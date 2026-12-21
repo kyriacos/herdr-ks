@@ -20,6 +20,8 @@
     "cmd-shift-j": "ks-tabs.panel:notes",
     "cmd-shift-k": "ks-tabs.panel:tasks",
     "cmd-alt-shift-enter": "ks-zen.zoom",
-    "cmd-shift-i": "ks-chat.toggle"
+    "cmd-shift-i": "ks-chat.toggle",
+    "ctrl--": "ks-back.back",
+    "ctrl-shift--": "ks-back.forward"
   }
 }

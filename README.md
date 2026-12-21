@@ -62,6 +62,7 @@ These work only while the layout shows. [All keys](docs/GUIDE.md#all-keys) are i
 | `cmd-shift-j` / `k` | Notes / Tasks panel |
 | `cmd-shift-m` | Show or hide My PRs |
 | `cmd-shift-i` | Chat panel |
+| `ctrl--` / `ctrl-shift--` | Back to where you were / forward again |
 | `cmd-shift-t` | Undo the last close |
 | `ctrl-;` | Key mode (a strip shows its keys) |
 | `cmd-shift-z` / `f` | Zen mode / Focus mode |
