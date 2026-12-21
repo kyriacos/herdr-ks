@@ -32,6 +32,7 @@ ks-task link ID URL|ENG-123...   # the PR you opened, the Linear issue (URL or i
 ks-task comment ID "progress note"
 ks-task done ID "what was done, PR link"
 ks-task move ID "Column" | update ID --title/--body/--today | attach ID path... | accept ID | dismiss ID | columns
+ks-task archived [words]         # tasks archived because their space closed; restore ID brings one back (only when asked)
 ```
 
 IDs can be shortened to a unique prefix. `ks-task --help` lists everything.

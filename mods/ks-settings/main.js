@@ -279,7 +279,9 @@ export default class Settings extends View {
             ...[1, 2, 3, 5].map((v) => btn(`ntm-${v}`, String(v), () => setPref("nowTasksMax", v), (p.nowTasksMax ?? 3) === v))))
           .child(row("Agents' task proposals", "A toast when an agent proposes a task (ks-task). The tab bar's \"Tasks · N new\" shows either way.",
             ...choice("ttoast", [[true, "On"], [false, "Off"]], p.taskToasts !== false, (v) => setPref("taskToasts", v))))
-          .child(note("Kept in ~/.config/herdr-app/data/ks-tasks.json, attachments in data/ks-attach (neither is in the repo). Agents use the ks-task command (the ks-tasks skill)."));
+          .child(row("Keep archived tasks", "A task whose space has closed, with no open space for its folder, goes to the archive after a day. It is deleted, with its attachments, this long after. ks-task archived lists them; ks-task restore ID brings one back.",
+            ...choice("archdays", [[7, "7 days"], [14, "14 days"], [30, "30 days"], [90, "90 days"], [0, "Always"]], p.archiveDays ?? 30, (v) => setPref("archiveDays", v))))
+          .child(note("Kept in ~/.config/herdr-app/data/ks-tasks.json (the archive in ks-tasks.archive.json), attachments in data/ks-attach (none of it is in the repo). Agents use the ks-task command (the ks-tasks skill)."));
       }
       case "notes": {
         return v_flex().child(heading("Notes"))
