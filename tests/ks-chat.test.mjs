@@ -54,6 +54,15 @@ test("held: needs you, paused, stuck (retried after RETRY_MS)", () => {
   assert.equal(M.step(stuck, "idle", M.RETRY_MS + 1).send.text, "x");
 });
 
+test("Enter sends now, or queues behind waiting messages, on a dialog, or with auto-send off", () => {
+  const empty = M.emptyAgent();
+  for (const s of ["idle", "done", "working"]) assert.equal(M.enterQueues(empty, s), false);
+  assert.equal(M.enterQueues(M.enqueue(empty, "x"), "working"), true);
+  assert.equal(M.enterQueues(M.enqueue(empty, "x"), "idle"), true);
+  assert.equal(M.enterQueues(empty, "blocked"), true);
+  assert.equal(M.enterQueues(M.emptyAgent(false), "idle"), true);
+});
+
 test("history is capped", () => {
   let a = M.emptyAgent();
   for (let i = 0; i < 5; i++) a = M.sent(a, { text: `m${i}`, at: i }, 3);

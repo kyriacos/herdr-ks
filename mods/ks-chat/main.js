@@ -1,7 +1,7 @@
 // ks-chat: a chat panel over the bottom of the terminals, in front of the agent's own input box. It writes to the
-// agent of the focused pane: straight away (Send now) or through a queue that sends one message each time the
-// agent goes idle. History (what you sent it), Queue and Presets are drawers that open above the bar; two pinned
-// presets sit above the box. Messages and presets can hold placeholders ({branch}, {pr}...), filled when sent.
+// agent of the focused pane: straight away, or through a queue that sends one message each time the agent goes
+// idle. Enter sends, or queues when messages already wait. History (what you sent it), Queue and Presets are
+// drawers that open above the bar; two pinned presets sit above the box. Messages and presets can hold placeholders ({branch}, {pr}...), filled when sent.
 //
 // It floats in the ks layout over the bottom of `work-main` (the terminals, and under them the `chat-pad` block).
 // Open, it sizes chat-pad so the terminals end just below the agent's own input box: the panel covers that box,
@@ -73,6 +73,7 @@ export default class Chat extends View {
     this.drawers = {};   // address -> { history, queue, presets }: open drawers, this run only
     this.vars = {};      // address -> { branch, cwd, repo, ticket, pr, at, prAt }
     this.sending = {};   // address -> true while a send is out
+    this.outbox = {};    // address -> the last send from the box, so quick ones go one after the other
     this.note = null;    // { text, error } under the box, for a moment
     this.mods = {};      // modifier keys held, from the box's focus path
     this.target = null;  // the agent written to
@@ -243,7 +244,8 @@ export default class Chat extends View {
     }
   }
 
-  // Enter queues, ⌘Enter sends now, shift-Enter is a new line. The box has already put the new line in on Enter.
+  // Enter sends now, even while the agent works, or queues when messages already wait (model.enterQueues). ⌘Enter does
+  // the other one. shift-Enter is a new line. The box has already put the new line in on Enter.
   submit(e, cx) {
     if (e?.shift || this.mods.shift) return;
     let text = this.box.value();
@@ -251,9 +253,13 @@ export default class Chat extends View {
       const at = this.box.selected_range()?.start ?? text.length;
       if (text[at - 1] === "\n") text = text.slice(0, at - 1) + text.slice(at);
     }
-    e?.secondary || this.mods.platform ? this.sendBox(text, cx) : this.queueBox(text, cx);
+    const a = this.agentNow(), other = Boolean(e?.secondary || this.mods.platform);
+    const queues = Boolean(a) && M.enterQueues(this.record(a.address), a.status);
+    // Nothing to send: queueBox takes the new line back out.
+    if (!a || (!text.trim() && !this.images.length) || queues !== other) this.queueBox(text, cx);
+    else this.sendBox(text, cx);
   }
-  // Enter / Queue: an idle agent with nothing queued gets it at once (the queue would send it next anyway);
+  // Queue: an idle agent with nothing queued gets it at once (the queue would send it next anyway);
   // otherwise it waits its turn behind the others, or until the agent is idle.
   queueBox(text, cx) {
     const a = this.agentNow();
@@ -279,7 +285,18 @@ export default class Chat extends View {
     // The pictures pasted or dropped in go as their paths after the text (Claude Code opens them from there).
     const images = this.images;
     this.box.set_value(""); this.images = [];
-    cx.spawn(async (cx) => { if (!(await this.sendNow(a.address, text.trim(), "typed", null, cx, images))) { this.box.set_value(text); this.images = images; } });
+    // One typed while another is still going out waits for it, rather than coming back into the box.
+    const before = this.outbox[a.address];
+    let done;
+    this.outbox[a.address] = new Promise((r) => { done = r; });
+    cx.spawn(async (cx) => {
+      let ok = false;
+      try { await before; ok = await this.sendNow(a.address, text.trim(), "typed", null, cx, images); } finally { done(); }
+      if (ok) return;
+      // It didn't go: back into the box, before anything typed since.
+      const since = this.box.value();
+      this.box.set_value(since.trim() ? `${text}\n${since}` : text); this.images = [...images, ...this.images]; cx.notify();
+    });
   }
   flash(text, error, cx) {
     this.note = { text, error, until: Date.now() + 5000 };
@@ -495,8 +512,8 @@ export default class Chat extends View {
             .on_click((_e, cx) => { cx.stop_propagation(); this.box.replace(`{${p.key}}`); this.box.focus(); cx.notify(); })
             .child(`{${p.key}}`)))
           .child(div().flex_1())
-          .child(div().text_size(fs(10.5)).text_color(t.dim).child("Enter queues · ⌘Enter sends now"))
-          .child(btn("send", sendingNow ? "Sending…" : "Send now", (cx) => this.sendBox(this.box.value(), cx), { tip: "At once, past anything queued (⌘Enter)", w: fs(84), soft: true }))
+          .child(div().text_size(fs(10.5)).text_color(t.dim).child(M.enterQueues(rec, a.status) ? "Enter queues · ⌘Enter sends now" : "Enter sends now · ⌘Enter queues"))
+          .child(btn("send", sendingNow ? "Sending…" : "Send now", (cx) => this.sendBox(this.box.value(), cx), { tip: "At once, past anything queued", w: fs(84), soft: true }))
           .child(btn("queue", "Queue", (cx) => this.queueBox(this.box.value(), cx), { primary: true, w: fs(84) }))));
   }
 }

@@ -202,9 +202,11 @@ closes it and the agent's own input box is back. It shows only while the shown t
 open, the terminals end above it, so it covers the agent's input box and not its output. It follows the box as it
 grows: the lines Claude Code lists under it while subagents or shells run are covered too.
 
-- **Writing**: Enter (or Queue) queues the message; an idle agent with nothing queued gets it at once, unless
-  its Send queue when idle is off (then it always waits for Send next or →).
-  `cmd-enter` (or Send now) sends it at once, past anything queued. `shift-enter` starts a new line. A pinned
+- **Writing**: Enter sends the message at once, even while the agent works. It queues instead when messages already
+  wait (so they keep their order), when the agent needs you (a permission prompt), or when its Send queue when idle
+  is off. `cmd-enter` does the other one, and the line under the box says which is which. The Send now and Queue
+  buttons always do what they say, except that Queue sends at once to an idle agent with nothing queued, unless
+  its Send queue when idle is off. `shift-enter` starts a new line. A pinned
   preset queues on a click, and sends at once on `cmd`-click.
 - **Pictures**: `cmd-v` with a picture on the clipboard, or files dropped on the panel, attach it (a thumbnail
   above the box, × removes it). A queued message keeps its pictures as thumbnails (click opens, × takes one off

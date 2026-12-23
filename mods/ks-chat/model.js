@@ -99,6 +99,10 @@ export function sent(agent, { id, text, from, at }, max = HISTORY_MAX) {
 
 // ---- Sending when idle ----------------------------------------------------------------------------------------------
 
+// Whether Enter queues the message rather than sending it now: behind messages already waiting (so they keep their
+// order), while the agent needs you (it would land on its dialog), or with Send queue when idle off.
+export const enterQueues = (agent, status) => agent.queue.length > 0 || status === "blocked" || !agent.auto;
+
 // The agent's status as the queue sees it: "done" is idle (it finished; looking at it changes nothing).
 export const calm = (status) => status === "idle" || status === "done";
 
